@@ -13,7 +13,8 @@ class EmailBackend(ModelBackend):
     """
 
     def authenticate(self, request, username=None, password=None, **kwargs):
-        if username is None or password is None:
+        if password is None or not (username or "").strip():
+            # an empty name would match every account without an email address
             return None
         candidates = UserModel.objects.filter(
             Q(username__iexact=username) | Q(email__iexact=username)

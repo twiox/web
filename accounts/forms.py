@@ -37,9 +37,14 @@ class MemberForm(MdcFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # blank=True on the User model, but we need them for every member
+        # blank=True on the User model, but we need the names for every member
         for name in self.fields:
             self.fields[name].required = True
+        # the address only for new members: they get the mail to set their password. Afterwards it
+        # can be removed (e.g. someone without an address); they then log in with the username and
+        # can't reset the password themselves.
+        if self.instance.pk:
+            self.fields["email"].required = False
 
 
 class ProfileForm(MdcFormMixin, forms.ModelForm):
