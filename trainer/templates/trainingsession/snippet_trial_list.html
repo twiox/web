@@ -1,11 +1,12 @@
-{# trial participants of this training, per trial group: expected (their group has this date) and entered; contacts, notes and consent are on the group page #}
+{# trial participants of this training, per trial group (see public.trials.session_trial_groups): expected and entered; contacts, notes and consent are on the group page #}
 {% if trial_groups or object_list %}
-    {# one block per trial group, its name links to the group page (dates, attendance, outcome) #}
+    {# one block per trial group; the links to the group pages are at the top of the card (detail.html) #}
     {% for block in trial_groups %}
     <div class="trial_block">
-        <a class="table_action table_action--primary" href="{% url 'trial_group_detail' block.group.pk %}?von={{ request.GET.von|urlencode }}" title="Zur Probetrainingsgruppe: Termine, Anwesenheit, Kontakte"><i class="fas fa-users"></i> {{ block.group }}</a>
+        {% if trial_groups|length > 1 %}<h4>{{ block.group }}</h4>{% endif %}
         {% if block.expected %}
-        <p class="trial_block__label">Erwartet</p>
+        {# on another day than the trial dates: only those who aren't members yet #}
+        <p class="trial_block__label">{% if block.group.on_date %}Erwartet{% else %}Noch kein Mitglied{% endif %}</p>
         <ul class="chip_list">
             {% for tester in block.expected %}
             <li class="person_chip person_chip--add">

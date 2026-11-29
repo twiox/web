@@ -58,12 +58,24 @@
         </div>
 
         <div class="session_card">
-            <h3>Anwesenheit</h3>
+            {# top right: the training group's page (members, contacts, notes) #}
+            <div class="session_card__head">
+                <h3>Anwesenheit</h3>
+                {% if object.session_id %}
+                <a class="table_action table_action--primary" href="{% url 'trainer_group_detail' object.session_id %}?von={{ von_next|urlencode }}" title="Zur Trainingsgruppe: Liste, Kontakte, Notizen"><i class="fas fa-users"></i> {{ object.session.title }}</a>
+                {% endif %}
+            </div>
             <div id="member-list" hx-get="{% url 'trainingsession_get_participants' object.pk %}?type=member" hx-trigger="load once"></div>
         </div>
 
         <div class="session_card">
-            <h3>Probetraining</h3>
+            {# top right: the pages of the trial groups coming to this training (dates, attendance, contacts) #}
+            <div class="session_card__head">
+                <h3>Probetraining</h3>
+                {% for group in trial_groups %}
+                <a class="table_action table_action--primary" href="{% url 'trial_group_detail' group.pk %}?von={{ von_next|urlencode }}" title="Zur Probetrainingsgruppe: Termine, Anwesenheit, Kontakte"><i class="fas fa-vial"></i> {{ group }}</a>
+                {% endfor %}
+            </div>
             <div id="trial-list" hx-get="{% url 'trainingsession_get_participants' object.pk %}?type=trial&von={{ von_next|urlencode }}" hx-trigger="load once"></div>
         </div>
 

@@ -10,8 +10,7 @@ from trainer.models import TrainingSessionEntry, TrainingSessionParticipant, Tra
 from members.models import Trainer, Profile, Session
 from members.breadcrumbs import entry_label, trail, with_von
 from members.roles import is_board, is_privileged, is_trainer
-from public.models import TrialGroup
-from public.trials import expected_testers
+from public.trials import expected_testers, session_trial_groups
 from django.contrib.auth.decorators import user_passes_test
 from django.views.decorators.http import require_POST
 from django.db import transaction
@@ -76,25 +75,26 @@ def get_participants_list(request, pk):
     type = context['type']
 
     if type=='member':
-        present = list(session.participant.filter(user__isnull=False).select_related('user__profile'))
+        # both by first name, as the chips show the names
+        present = list(session.participant.filter(user__isnull=False).select_related('user__profile')
+                       .order_by('user__first_name', 'user__last_name'))
         # registered for this training time, not entered yet: quick-select chips
         registered = list(
             session.session.participants.exclude(user__in=[p.user_id for p in present]).select_related('user')
+            .order_by('user__first_name', 'user__last_name')
         ) if session.session else []
         context.update({
             'object_list': present,
             'registered': registered,
-            'contacts': registered + [p.user.profile for p in present],
         })
     elif type=='trial':
         # trial participants: the ones entered, and the ones whose group comes to this training but are not entered yet
-        entered = list(session.participant.filter(tester__isnull=False).select_related('tester__trial_group'))
+        # archived groups are done: their participants aren't shown any more
+        entered = list(session.participant.filter(tester__isnull=False).exclude(tester__trial_group__archived__isnull=False)
+                       .select_related('tester__trial_group'))
         expected = list(expected_testers(session).exclude(pk__in=[p.tester_id for p in entered]).select_related('trial_group'))
-        # one block per trial group that has a trial date at this training (several can come; archived ones too)
-        scheduled = TrialGroup.objects.filter(
-            trial_dates__session=session.session_id, trial_dates__date=session.date.date()
-        ).distinct().order_by('name') if session.session_id and session.date else TrialGroup.objects.none()
-        blocks = {group.pk: {'group': group, 'expected': [], 'entered': []} for group in scheduled}
+        # one block per trial group registered for this training (see session_trial_groups)
+        blocks = {group.pk: {'group': group, 'expected': [], 'entered': []} for group in session_trial_groups(session)}
         for tester in expected:
             blocks[tester.trial_group_id]['expected'].append(tester)
         # entered, but moved to another group (or back to waiting) since then: listed below the blocks
@@ -240,6 +240,8 @@ def session_detail_view(request, pk):
     relink_sessions = Session.objects.order_by("day_key", "start_time") if is_board(request.user) and object.is_invoiced else None
     return render(request, 'trainingsession/detail.html', {
         'object': object, 'relink_sessions': relink_sessions, **entry_trail(request, object),
+        # links in the header: the training group and the trial groups that come to this training
+        'trial_groups': session_trial_groups(object),
     })
 
 def session_form_values(form):

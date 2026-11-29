@@ -443,9 +443,13 @@ class TrialGroupDetailView(LoginRequiredMixin, PrivilegedRequiredMixin, DetailVi
         dates, rows = group_attendance(self.object)
         for trial_date in dates:
             trial_date.weekday_ok = weekday_matches(trial_date)
+        has_extra = any(tester.extra_visits for tester, _ in rows)
         context.update(
             dates=dates,
             rows=rows,
+            # the "weitere" column only when someone came on another day than the trial dates
+            has_extra=has_extra,
+            participation_cols=len(dates) + has_extra,
             can_archive=can_archive(self.object),
             archive_members=sum(1 for tester, _ in rows if tester.outcome == "member"),
             outcomes=Tester.OUTCOMES,

@@ -91,6 +91,7 @@
                         </span>
                     </th>
                     {% endfor %}
+                    {% if has_extra %}<th class="trial_table__extra{% if not dates %} trial_table__start{% endif %}" title="Trainings an anderen Tagen als den Probetrainingsterminen">weitere</th>{% endif %}
                     <th class="trial_table__start">Ergebnis</th>
                 </tr>
             </thead>
@@ -127,6 +128,13 @@
                         {% if status is None %}<span class="member_panel__hint">–</span>{% elif status %}<i class="fas fa-check" title="war da"></i>{% else %}<i class="fas fa-times" title="nicht da"></i>{% endif %}
                     </td>
                     {% endfor %}
+                    {% if has_extra %}
+                    {# the count; the dates and trainings in the tooltip #}
+                    <td class="trial_attendance__cell trial_table__extra{% if not dates %} trial_table__start{% endif %}"
+                        {% if tester.extra_visits %}title="{% for entry in tester.extra_visits %}{{ entry.date|date:'D d.m.' }} {{ entry.session.title|default:entry.group }}{% if not forloop.last %}&#10;{% endif %}{% endfor %}"{% endif %}>
+                        {% if tester.extra_visits %}{{ tester.extra_visits|length }}{% else %}<span class="member_panel__hint">–</span>{% endif %}
+                    </td>
+                    {% endif %}
                     <td class="trial_table__start trial_attendance__outcome">
                         <div class="trial_table__outcome">
                         <select class="tester_group tester_outcome" data-url="{% url 'tester_outcome' tester.pk %}" aria-label="Ergebnis" autocomplete="off">
@@ -145,7 +153,7 @@
                     </td>
                 </tr>
             {% empty %}
-                <tr><td colspan="{{ dates|length|add:3 }}">Noch niemand in der Gruppe.</td></tr>
+                <tr><td colspan="{{ participation_cols|add:3 }}">Noch niemand in der Gruppe.</td></tr>
             {% endfor %}
             </tbody>
         </table>

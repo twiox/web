@@ -103,21 +103,42 @@ def weekday_matches(trial_date):
     return trial_date.session.day_key - 1 == trial_date.date.weekday()
 
 
+# not a member yet and not decided against it: may keep coming to the training after the trial dates
+OPEN_OUTCOMES = ("", "applied")
+
+
 def expected_testers(entry):
-    """Trial participants whose group has a trial date for this training session entry."""
+    """Trial participants for this training session entry: everyone whose group has a trial date on
+    that day, and, from the current groups with trial dates at this training time on other days,
+    those who aren't members yet (e.g. still coming while the membership is being processed)."""
     if not entry.session_id or not entry.date:
         return Tester.objects.none()
-    return current_testers().filter(
-        trial_group__trial_dates__session=entry.session_id,
-        trial_group__trial_dates__date=entry.date.date(),
-    ).distinct().order_by("first_name", "last_name")
+    at_session = Q(trial_group__trial_dates__session=entry.session_id)
+    on_date = at_session & Q(trial_group__trial_dates__date=entry.date.date())
+    return current_testers().filter(on_date | (at_session & Q(outcome__in=OPEN_OUTCOMES))).distinct().order_by("first_name", "last_name")
+
+
+def session_trial_groups(entry):
+    """The trial groups registered for this entry's training time, those with a trial date on that day
+    first, then the ones with trial dates on other days that still have someone who isn't a member yet.
+    Archived groups are done: never listed. Each with .on_date."""
+    if not entry.session_id or not entry.date:
+        return []
+    current = TrialGroup.objects.filter(archived__isnull=True, trial_dates__session=entry.session_id)
+    on_date = set(current.filter(trial_dates__date=entry.date.date()).values_list("pk", flat=True))
+    still_open = set(current.filter(testers__outcome__in=OPEN_OUTCOMES).values_list("pk", flat=True))
+    groups = list(TrialGroup.objects.filter(pk__in=on_date | still_open))
+    for group in groups:
+        group.on_date = group.pk in on_date
+    return sorted(groups, key=lambda g: (not g.on_date, g.name))
 
 
 def group_attendance(group):
     """Rows for the attendance table of a group.
 
     Returns (dates, rows): rows are (tester, [status per date]) with status True (came),
-    False (an entry exists for that date, but without them) or None (no entry yet).
+    False (an entry exists for that date, but without them) or None (no entry yet). Each tester also
+    gets .extra_visits: the trainings they came to on other days.
     """
     dates = list(group.trial_dates.select_related("session"))
     testers = list(group.testers.order_by("last_name", "first_name"))
@@ -131,8 +152,16 @@ def group_attendance(group):
         TrainingSessionParticipant.objects.filter(tester__in=testers, session__in=[pk for pks in entries.values() for pk in pks])
         .values_list("tester_id", "session_id")
     )
+    # visits on other days than the trial dates (e.g. still coming while the membership is processed):
+    # tester.extra_visits, the training session entries by date
+    trial_entries = [pk for pks in entries.values() for pk in pks]
+    extra = {}
+    for participant in (TrainingSessionParticipant.objects.filter(tester__in=testers).exclude(session__in=trial_entries)
+                        .select_related("session__session").order_by("session__date")):
+        extra.setdefault(participant.tester_id, []).append(participant.session)
     rows = []
     for tester in testers:
+        tester.extra_visits = extra.get(tester.pk, [])
         statuses = []
         for d in dates:
             if not entries[d.pk]:

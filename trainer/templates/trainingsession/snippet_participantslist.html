@@ -24,7 +24,7 @@
         {% else %}
             {{ participant.display_name }}
         {% endif %}
-        {# reloads the whole list, so the contacts below stay in sync #}
+        {# reloads the whole list #}
         <button type="button" title="Entfernen"
                 hx-post="{% url 'trainingsession_del_participant' session.pk %}?type={{ type }}"
                 hx-vals='{"part_pk":"{{ participant.pk }}"}'
@@ -35,26 +35,6 @@
     {% endfor %}
 </ul>
 {% if type == 'member' %}
-{% if contacts %}
-{# registered and present members; closed by default, like the trial contacts #}
-<details class="contacts_toggle">
-    <summary>Kontakte ({{ contacts|length }})</summary>
-    <table class="data_list contact_list">
-        {% for profile in contacts %}
-        <tr>
-            <th>{{ profile.user.first_name }} {{ profile.user.last_name }}</th>
-            <td>
-                {% if profile.telephone %}<a href="tel:{{ profile.telephone }}"><i class="fas fa-phone"></i> {{ profile.telephone }}</a>{% endif %}
-                {% if profile.parent %}{{ profile.parent }}{% endif %}
-                {% if profile.parent_telnr %}<a href="tel:{{ profile.parent_telnr }}" title="Notfallnummer"><i class="fas fa-phone-square"></i> {{ profile.parent_telnr }}</a>{% endif %}
-                {% if not profile.telephone and not profile.parent_telnr %}<span class="chip_empty">keine Nummer hinterlegt</span>{% endif %}
-                {% if profile.notes_trainer %}<div class="contact_list__note"><i class="fas fa-sticky-note"></i> {{ profile.notes_trainer }}</div>{% endif %}
-            </td>
-        </tr>
-        {% endfor %}
-    </table>
-</details>
-{% endif %}
 <form hx-get="{% url 'trainingsession_search' session.pk %}?type={{ type }}"
       hx-target="#{{ type }}-search-results"
       hx-trigger="input changed delay:250ms">
