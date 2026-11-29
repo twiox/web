@@ -1210,6 +1210,13 @@ footer{
     &__amount{
         text-align: right !important;
     }
+    // event list: the per-year overview sits at the top of the page
+    &--events{
+        margin: 0 0 $padding_big 0;
+    }
+    &__total td{
+        font-weight: 600;
+    }
     &__scroll{
         max-height: 420px;
         overflow-y: auto;

@@ -17,6 +17,48 @@
         {% endif %}
     </div>
 
+    {# per year: events, participants, open payments; data from members/event_dashboard.py #}
+    {% if dashboard_years %}
+    <section class="board_dash board_dash--events">
+        <div class="session_card member_table_wrapper">
+            <table class="board_dash__table">
+                <thead>
+                    <tr>
+                        <th>Jahr</th>
+                        <th class="board_dash__amount">Veranstaltungen</th>
+                        <th class="board_dash__amount" title="jede Person einmal pro Jahr">Teilnehmende (Personen)</th>
+                        <th class="board_dash__amount" title="alle Anmeldungen ohne Stornos">Teilnahmen gesamt</th>
+                        <th class="board_dash__amount" title="nicht als bezahlt markiert, bei Veranstaltungen mit Kosten">Offene Zahlungen</th>
+                        <th class="board_dash__amount">Offener Betrag</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for row in dashboard_years %}
+                    <tr>
+                        <td>{{ row.year|default:"Ohne Datum" }}</td>
+                        <td class="board_dash__amount">{{ row.events }}</td>
+                        <td class="board_dash__amount">{{ row.people }}</td>
+                        <td class="board_dash__amount">{{ row.registrations }}</td>
+                        <td class="board_dash__amount">{{ row.open_count }}</td>
+                        <td class="board_dash__amount">{% if row.open_amount %}{{ row.open_amount|floatformat:"-2" }} €{% else %}–{% endif %}</td>
+                    </tr>
+                {% endfor %}
+                {% if dashboard_years|length > 1 %}
+                    <tr class="board_dash__total">
+                        <td>Gesamt</td>
+                        <td class="board_dash__amount">{{ dashboard_total.events }}</td>
+                        <td class="board_dash__amount">{{ dashboard_total.people }}</td>
+                        <td class="board_dash__amount">{{ dashboard_total.registrations }}</td>
+                        <td class="board_dash__amount">{{ dashboard_total.open_count }}</td>
+                        <td class="board_dash__amount">{% if dashboard_total.open_amount %}{{ dashboard_total.open_amount|floatformat:"-2" }} €{% else %}–{% endif %}</td>
+                    </tr>
+                {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
+
     {% for group in years %}
     <details class="archive_month event_year" {% if group.open %}open{% endif %}>
         <summary>

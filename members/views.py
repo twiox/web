@@ -13,6 +13,7 @@ from django.views.generic import (
     UpdateView,
     DeleteView,
 )
+from .event_dashboard import event_dashboard
 from .roles import BoardRequiredMixin, PrivilegedRequiredMixin, board_required, privileged_required, is_board, is_chairman, is_privileged, is_trainer
 from .models import (
     Event,
@@ -177,6 +178,7 @@ class EventListView(LoginRequiredMixin, PrivilegedRequiredMixin, ListView):
             }
             for year, events in sorted(years.items(), key=lambda item: item[0] or 9999, reverse=True)
         ]
+        context.update(event_dashboard())
         return context
 
 
