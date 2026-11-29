@@ -12,65 +12,102 @@
         <a href="{% url 'trainingsession_list' %}?von={{ von_next|urlencode }}" class="more_info_button">Alle Stunden & Rechnungen</a>
     </div>
 
-    {% for group in months %}
-    <details class="archive_month" {% if forloop.first %}open{% endif %}>
+    {# this year's TAE: invoices by the month they were written, paid and still open #}
+    <div class="session_card tae_card">
+        <div class="tae_card__head">
+            <h3>TAE {{ tae.year }}</h3>
+            <span class="tae_card__total">{{ tae.total|floatformat:2 }} €</span>
+            <span class="member_panel__hint">abgerechnet{% if tae.total %} · {{ tae.paid|floatformat:2 }} € bezahlt · {{ tae.open|floatformat:2 }} € offen{% endif %}</span>
+        </div>
+        <div class="heatmap_legend">
+            <span><i class="tae_chart__key tae_chart__key--paid"></i> bezahlt</span>
+            <span><i class="tae_chart__key tae_chart__key--open"></i> offen</span>
+        </div>
+        <div class="tae_chart">
+            {% for m in tae.months %}
+            <div class="tae_chart__month" title="{{ m.label }} {{ tae.year }}: {{ m.total|floatformat:2 }} € ({{ m.paid|floatformat:2 }} € bezahlt, {{ m.open|floatformat:2 }} € offen)">
+                <div class="tae_chart__slot">
+                    {% if m.total %}<small class="tae_chart__value">{{ m.total|floatformat:0 }}</small>{% endif %}
+                    {% if m.open %}<span class="tae_chart__seg tae_chart__seg--open" style="height: {{ m.open_pct }}%"></span>{% endif %}
+                    {% if m.paid %}<span class="tae_chart__seg tae_chart__seg--paid" style="height: {{ m.paid_pct }}%"></span>{% endif %}
+                </div>
+                <small class="tae_chart__label">{{ m.label }}</small>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    {% for year in years %}
+    <details class="archive_month archive_year" {% if forloop.first %}open{% endif %}>
         <summary>
-            <strong>{% if group.month %}{{ group.month|date:"F Y" }}{% else %}Ohne Datum{% endif %}</strong>
+            <strong>{{ year.year|default:"Ohne Datum" }}</strong>
             <span class="member_panel__hint">
-                {{ group.entries|length }} Trainingsstunde{{ group.entries|length|pluralize:"n" }}{% if group.unsent %} · <span class="entry_status_hint">{{ group.unsent }} nicht abgesendet</span>{% endif %}
+                {{ year.count }} Trainingsstunde{{ year.count|pluralize:"n" }}{% if year.invoiced %} · {{ year.invoiced|floatformat:2 }} € abgerechnet{% endif %}{% if year.unsent %} · <span class="entry_status_hint">{{ year.unsent }} nicht abgesendet</span>{% endif %}
             </span>
         </summary>
-        <div class="member_table_wrapper tertiary_bg">
-            <table class="member_table member_table--static member_table--fixed">
-                <colgroup>
-                    <col style="width: 70px"><col style="width: 140px"><col style="width: 110px"><col>
-                    <col style="width: 120px"><col style="width: 25%"><col style="width: 150px">
-                </colgroup>
-                <thead>
-                    <tr>
-                        <th></th>
-                        <th>Datum</th>
-                        <th>Zeit</th>
-                        <th>Training</th>
-                        <th>Teilnehmende</th>
-                        <th>Notizen</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for entry in group.entries %}
-                    <tr>
-                        <td class="table_actions">
-                            <a href="{% url 'trainingsession_detail' entry.pk %}?von={{ von_next|urlencode }}" title="Bearbeiten"><i class="fas fa-pen-square"></i></a>
-                            {% if not entry.payed and not entry.invoice_count %}
-                            <a role="button" title="Löschen"
-                               hx-post="{% url 'trainingsession_delete' entry.pk %}"
-                               hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
-                               hx-target="closest tr"
-                               hx-swap="delete"
-                               hx-confirm="Bist du dir sicher, dass du den Eintrag löschen willst?">
-                                <i class="far fa-minus-square"></i>
-                            </a>
+        <div class="archive_year__months">
+        {% for group in year.months %}
+        <details class="archive_month" {% if forloop.first and forloop.parentloop.first %}open{% endif %}>
+            <summary>
+                <strong>{% if group.month %}{{ group.month|date:"F" }}{% else %}Ohne Datum{% endif %}</strong>
+                <span class="member_panel__hint">
+                    {{ group.entries|length }} Trainingsstunde{{ group.entries|length|pluralize:"n" }}{% if group.unsent %} · <span class="entry_status_hint">{{ group.unsent }} nicht abgesendet</span>{% endif %}
+                </span>
+            </summary>
+            <div class="member_table_wrapper tertiary_bg">
+                <table class="member_table member_table--static member_table--fixed">
+                    <colgroup>
+                        <col style="width: 70px"><col style="width: 140px"><col style="width: 110px"><col>
+                        <col style="width: 120px"><col style="width: 25%"><col style="width: 150px">
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th></th>
+                            <th>Datum</th>
+                            <th>Zeit</th>
+                            <th>Training</th>
+                            <th>Teilnehmende</th>
+                            <th>Notizen</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for entry in group.entries %}
+                        <tr>
+                            <td class="table_actions">
+                                <a href="{% url 'trainingsession_detail' entry.pk %}?von={{ von_next|urlencode }}" title="Bearbeiten"><i class="fas fa-pen-square"></i></a>
+                                {% if not entry.payed and not entry.invoice_count %}
+                                <a role="button" title="Löschen"
+                                   hx-post="{% url 'trainingsession_delete' entry.pk %}"
+                                   hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+                                   hx-target="closest tr"
+                                   hx-swap="delete"
+                                   hx-confirm="Bist du dir sicher, dass du den Eintrag löschen willst?">
+                                    <i class="far fa-minus-square"></i>
+                                </a>
+                                {% endif %}
+                            </td>
+                            <td>{{ entry.date|date:"D, d.m.Y" }}</td>
+                            <td>{{ entry.start }}–{{ entry.end }}</td>
+                            <td>{{ entry.group|default:"" }}</td>
+                            <td>{{ entry.participant_count }}</td>
+                            <td title="{{ entry.notes|default:'' }}">{{ entry.notes|default:"–"|truncatechars:30 }}</td>
+                            {% if entry.payed %}
+                                <td class="entry_status entry_status--payed">Bezahlt</td>
+                            {% elif entry.invoice_count %}
+                                <td class="entry_status entry_status--billed">In Rechnung</td>
+                            {% elif entry.billed %}
+                                <td class="entry_status entry_status--sent">Abgesendet</td>
+                            {% else %}
+                                <td class="entry_status entry_status--draft">Nicht abgesendet</td>
                             {% endif %}
-                        </td>
-                        <td>{{ entry.date|date:"D, d.m.Y" }}</td>
-                        <td>{{ entry.start }}–{{ entry.end }}</td>
-                        <td>{{ entry.group|default:"" }}</td>
-                        <td>{{ entry.participant_count }}</td>
-                        <td title="{{ entry.notes }}">{{ entry.notes|truncatechars:30 }}</td>
-                        {% if entry.payed %}
-                            <td class="entry_status entry_status--payed">Bezahlt</td>
-                        {% elif entry.invoice_count %}
-                            <td class="entry_status entry_status--billed">In Rechnung</td>
-                        {% elif entry.billed %}
-                            <td class="entry_status entry_status--sent">Abgesendet</td>
-                        {% else %}
-                            <td class="entry_status entry_status--draft">Nicht abgesendet</td>
-                        {% endif %}
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </details>
+        {% endfor %}
         </div>
     </details>
     {% empty %}

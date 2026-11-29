@@ -1608,8 +1608,100 @@ footer{
             background-color: $quartiary_bg;
         }
     }
-    &[open] summary{
+    // only its own header: the months inside an open year (trainer document) stay without
+    &[open] > summary{
         border-bottom: 2px solid $primary;
+    }
+}
+// trainer document: a year with its months inside, slightly indented
+.archive_year{
+    > summary{
+        font-size: $font_large;
+    }
+    &__months{
+        padding: $padding_small 0 0 $padding_small;
+        // the months inside: no underline, also when open (only the year has one)
+        .archive_month[open] > summary{
+            border-bottom: none;
+        }
+    }
+}
+// trainer document: this year's TAE, per month paid (bottom) and open (top); the blue steps of the
+// validated palette, as in the weekly chart of the member dashboard
+.tae_card{
+    --paid: #2a78d6;
+    --open: #9ec5f4;
+    margin-bottom: $padding_medium;
+    &__head{
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 4px $padding_small;
+        h3{
+            margin: 0;
+        }
+    }
+    &__total{
+        color: $header_col;
+        font-size: 1.6rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+}
+.tae_chart{
+    display: flex;
+    gap: 4px;
+    max-width: 640px;
+    margin-top: $padding_small;
+    &__month{
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-width: 0;
+        &:hover .tae_chart__seg{
+            filter: brightness(1.2);
+        }
+    }
+    // the month's column with the amount on top; heights are shares of this slot
+    &__slot{
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 2px;  // between paid and open
+        height: 100px;
+        border-bottom: 1px solid $quartiary_bg;  // the baseline
+    }
+    &__value{
+        color: $header_col;
+        font-size: 0.7rem;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+    &__seg{
+        display: block;
+        width: 100%;
+        min-height: 2px;
+        &:first-of-type{
+            border-radius: 4px 4px 0 0;  // rounded at the data end, square at the baseline
+        }
+        &--paid{ background-color: var(--paid); }
+        &--open{ background-color: var(--open); }
+    }
+    &__label{
+        padding-top: 4px;
+        color: grey;
+        font-size: 0.7rem;
+        text-align: center;
+    }
+    &__key{
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+        vertical-align: middle;
+        &--paid{ background-color: var(--paid); }
+        &--open{ background-color: var(--open); }
     }
 }
 // trainer list: the deactivated trainers, collapsed below the active ones

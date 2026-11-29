@@ -1,5 +1,5 @@
 from .forms import GroupEmailForm, TrainerForm, TrainerSelfForm
-from .models import TrainingSessionEntry, TrainingSessionParticipant, month_of
+from .models import TrainingSessionEntry, TrainingSessionInvoice, TrainingSessionParticipant, month_of
 from django.contrib import messages
 from django.shortcuts import render, get_object_or_404
 from members.mailing import email_page, recipient, reply_addresses, send_form, trainer_copies, user_addresses
@@ -32,18 +32,56 @@ def trainer_index(request):
         )
         .order_by("-date")
     )
-    # grouped by month, newest first; entries without a date go last
-    months = []
+    # grouped by year and month, newest first; entries without a date go last
+    years = []
     for month, group in groupby(entries, key=lambda e: month_of(e.date) if e.date else None):
         group = list(group)
-        months.append({
+        year = month.year if month else None
+        if not years or years[-1]["year"] != year:
+            years.append({"year": year, "months": [], "count": 0, "unsent": 0})
+        years[-1]["months"].append({
             "month": month,
             "entries": group,
             "unsent": sum(not e.billed for e in group),
         })
+        years[-1]["count"] += len(group)
+        years[-1]["unsent"] += sum(not e.billed for e in group)
+    invoiced = invoiced_per_year(trainer)
+    for group in years:
+        group["invoiced"] = invoiced.get(group["year"], 0)
     return render(request, "trainer/trainer_index.html", {
-        "months": months, **trail(request, "trainer", "Trainingstabellen", step="tabellen", fixed=True),
+        "years": years,
+        "tae": tae_chart(trainer, date.today().year),
+        **trail(request, "trainer", "Trainingstabellen", step="tabellen", fixed=True),
     })
+
+
+MONTH_LABELS = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
+
+
+def invoiced_per_year(trainer):
+    """{year: TAE invoiced}, by the date of the invoice."""
+    totals = {}
+    for billed, money in TrainingSessionInvoice.objects.filter(trainer=trainer, date_billed__isnull=False).values_list("date_billed", "total_money"):
+        totals[billed.year] = totals.get(billed.year, 0) + (money or 0)
+    return totals
+
+
+def tae_chart(trainer, year):
+    """The trainer's TAE invoiced in the year, per month of the invoice: paid and still open. The
+    highest month takes 85 % of the chart's height, so the number on top always fits."""
+    months = [{"label": label, "paid": 0, "open": 0} for label in MONTH_LABELS]
+    invoices = TrainingSessionInvoice.objects.filter(trainer=trainer, date_billed__year=year)
+    for billed, paid, money in invoices.values_list("date_billed", "date_payed", "total_money"):
+        months[billed.month - 1]["paid" if paid else "open"] += money or 0
+    top = max((m["paid"] + m["open"] for m in months), default=0) or 1
+    for m in months:
+        m["total"] = m["paid"] + m["open"]
+        # whole numbers: no decimal comma in the style attribute
+        m["paid_pct"], m["open_pct"] = round(m["paid"] / top * 85), round(m["open"] / top * 85)
+    paid = sum(m["paid"] for m in months)
+    total = sum(m["total"] for m in months)
+    return {"year": year, "months": months, "total": total, "paid": paid, "open": total - paid}
 
 
 @user_passes_test(is_trainer)
