@@ -2988,18 +2988,15 @@ label.mdc-text-field--filled.mdc-text-field--disabled{
         width: 1%;
     }
     td.trial_table__person{
-        min-width: 230px;
+        min-width: 160px;
         white-space: normal;
     }
-    // name and age on the left, the consent and contact buttons on the right
-    &__name{
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 6px;
-        small{
-            display: block;
-        }
+    &__name small{
+        display: block;
+    }
+    // consent and contact: the last column of the person's section, only as wide as the buttons
+    td.trial_table__buttons_cell{
+        width: 1%;
     }
     &__buttons{
         display: flex;
@@ -3032,14 +3029,32 @@ label.mdc-text-field--filled.mdc-text-field--disabled{
         text-decoration: none;
     }
     // visits on other days: the count, the dates on hover
-    th.trial_table__extra{
-        vertical-align: bottom;
-        font-weight: normal;
-        font-size: $font_small;
-    }
     td.trial_table__extra[title]{
         cursor: help;
         text-decoration: underline dotted;
+    }
+    // age and notes: own columns on wide screens, below the name on narrow ones
+    .trial_table__wide{
+        display: none;
+    }
+    td.trial_table__notes_cell{
+        min-width: 160px;
+        white-space: normal;
+        font-size: $font_small;
+    }
+    @media (min-width: 1200px){
+        .trial_table__wide{
+            display: table-cell;
+        }
+        .trial_table__inline{
+            display: none;
+        }
+        // only as wide as name and buttons; the notes take the rest
+        td.trial_table__person{
+            width: 1%;
+            min-width: 0;
+            white-space: nowrap;
+        }
     }
     &__rotated{
         display: inline-block;

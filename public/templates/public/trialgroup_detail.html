@@ -76,6 +76,10 @@
                 <tr>
                     <th aria-label="Aktionen"></th>
                     <th class="trial_table__start">Name</th>
+                    {# wide screens: age and notes in own columns; narrow ones: below the name (trial_table__inline) #}
+                    <th class="trial_table__wide">Alter</th>
+                    <th class="trial_table__wide" title="Vorstandsnotizen">Notizen</th>
+                    <th aria-label="Einverständnis und Kontakt"></th>
                     {% for trial_date in dates %}
                     {# only the date, rotated; the training time and its trainers in the tooltip #}
                     <th class="trial_attendance__date{% if forloop.first %} trial_table__start{% endif %}{% if not trial_date.weekday_ok %} trial_attendance__warn{% endif %}"
@@ -91,7 +95,7 @@
                         </span>
                     </th>
                     {% endfor %}
-                    {% if has_extra %}<th class="trial_table__extra{% if not dates %} trial_table__start{% endif %}" title="Trainings an anderen Tagen als den Probetrainingsterminen">weitere</th>{% endif %}
+                    {% if has_extra %}<th class="trial_attendance__date trial_table__extra{% if not dates %} trial_table__start{% endif %}" title="Trainings an anderen Tagen als den Probetrainingsterminen"><span class="trial_table__rotated">weitere</span></th>{% endif %}
                     <th class="trial_table__start">Ergebnis</th>
                 </tr>
             </thead>
@@ -105,23 +109,28 @@
                     </td>
                     <td class="trial_table__start trial_table__person">
                         <div class="trial_table__name">
-                            <span>{{ tester.last_name }}, {{ tester.first_name }}
-                                <small title="{{ tester.birthday|date:'d.m.Y' }}">{% if tester.age is not None %}{{ tester.age }} J.{% else %}Alter unbekannt{% endif %}</small></span>
-                            <span class="trial_table__buttons">
-                                {% if tester.age is None or tester.age < 18 %}
-                                {% if tester.has_consent %}
-                                <button type="button" class="table_action table_action--done" disabled title="Einverständniserklärung liegt vor" aria-label="Einverständniserklärung liegt vor"><i class="fas fa-file-signature"></i></button>
-                                {% else %}
-                                {# photo of the form (or without), emailed to the board #}
-                                <button type="button" class="table_action table_action--primary" data-consent-upload="{% url 'tester_consent_upload' tester.pk %}"
-                                        data-name="{{ tester.first_name }} {{ tester.last_name }}" title="Einverständniserklärung hochladen" aria-label="Einverständniserklärung hochladen"><i class="fas fa-file-signature"></i></button>
-                                {% endif %}
-                                {% endif %}
-                                <button type="button" class="table_action" data-contact data-name="{{ tester.first_name }} {{ tester.last_name }}" data-email="{{ tester.email }}"
-                                        data-phone="{{ tester.telnr|default:'' }}" data-person="{{ tester.contact_person }}" title="Kontaktdaten" aria-label="Kontaktdaten"><i class="far fa-address-card"></i></button>
-                            </span>
+                            {{ tester.last_name }}, {{ tester.first_name }}
+                            <small class="trial_table__inline" title="{{ tester.birthday|date:'d.m.Y' }}">{% if tester.age is not None %}{{ tester.age }} J.{% else %}Alter unbekannt{% endif %}</small>
                         </div>
-                        {% if tester.board_notes %}<p class="trial_table__notes" title="Vorstandsnotizen">{{ tester.board_notes|linebreaksbr }}</p>{% endif %}
+                        {% if tester.board_notes %}<p class="trial_table__notes trial_table__inline" title="Vorstandsnotizen">{{ tester.board_notes|linebreaksbr }}</p>{% endif %}
+                    </td>
+                    <td class="trial_table__wide" title="{{ tester.birthday|date:'d.m.Y' }}">{% if tester.age is not None %}{{ tester.age }}{% else %}–{% endif %}</td>
+                    <td class="trial_table__wide trial_table__notes_cell">{% if tester.board_notes %}{{ tester.board_notes|linebreaksbr }}{% else %}<span class="member_panel__hint">–</span>{% endif %}</td>
+                    {# always the last column of the person's section: consent and contact details #}
+                    <td class="trial_table__buttons_cell">
+                        <span class="trial_table__buttons">
+                            {% if tester.age is None or tester.age < 18 %}
+                            {% if tester.has_consent %}
+                            <button type="button" class="table_action table_action--done" disabled title="Einverständniserklärung liegt vor" aria-label="Einverständniserklärung liegt vor"><i class="fas fa-file-signature"></i></button>
+                            {% else %}
+                            {# photo of the form (or without), emailed to the board #}
+                            <button type="button" class="table_action table_action--primary" data-consent-upload="{% url 'tester_consent_upload' tester.pk %}"
+                                    data-name="{{ tester.first_name }} {{ tester.last_name }}" title="Einverständniserklärung hochladen" aria-label="Einverständniserklärung hochladen"><i class="fas fa-file-signature"></i></button>
+                            {% endif %}
+                            {% endif %}
+                            <button type="button" class="table_action" data-contact data-name="{{ tester.first_name }} {{ tester.last_name }}" data-email="{{ tester.email }}"
+                                    data-phone="{{ tester.telnr|default:'' }}" data-person="{{ tester.contact_person }}" title="Kontaktdaten" aria-label="Kontaktdaten"><i class="far fa-address-card"></i></button>
+                        </span>
                     </td>
                     {% for status in statuses %}
                     <td class="trial_attendance__cell{% if forloop.first %} trial_table__start{% endif %}">
@@ -153,7 +162,7 @@
                     </td>
                 </tr>
             {% empty %}
-                <tr><td colspan="{{ participation_cols|add:3 }}">Noch niemand in der Gruppe.</td></tr>
+                <tr><td colspan="{{ participation_cols|add:6 }}">Noch niemand in der Gruppe.</td></tr>
             {% endfor %}
             </tbody>
         </table>
