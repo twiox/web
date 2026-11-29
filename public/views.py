@@ -1,4 +1,5 @@
 from .club_stats import club_stats
+from django.contrib.staticfiles import finders
 from collections import Counter
 
 from django.shortcuts import render, get_object_or_404, redirect
@@ -40,6 +41,25 @@ from members.breadcrumbs import trail, with_von
 from members.roles import BoardRequiredMixin, PrivilegedRequiredMixin, board_required, is_board, is_privileged, json_privileged_required, privileged_required
 
 
+# "Mitgliedschaften" on the interested page: (name, website, logo in static/media/partners/, initials).
+# A logo file that isn't there yet shows the initials instead, so adding the file is enough.
+MEMBERSHIPS = [
+    ("Stadtsportbund Leipzig e.V.", "https://www.ssb-leipzig.de", "ssb_leipzig.png", "SSB"),
+    ("Landessportbund Sachsen e.V.", "https://www.sport-fuer-sachsen.de", "lsb_sachsen.png", "LSB"),
+    ("Deutscher Parkourverband e.V.", "https://parkour-deutschland.de", "DPV.png", "DPV"),
+]
+
+
+def memberships():
+    return [{
+        "name": name,
+        "url": url,
+        "host": url.split("//", 1)[1].removeprefix("www."),
+        "logo": f"media/partners/{logo}" if finders.find(f"media/partners/{logo}") else None,
+        "initials": initials,
+    } for name, url, logo, initials in MEMBERSHIPS]
+
+
 def interested_index(request):
     if request.method == "POST":
         form = ProbetrainingForm(request.POST)
@@ -68,7 +88,7 @@ def interested_index(request):
     return render(
         request,
         "public/interested_index.html",
-        {"form": form, "chairmen": chairmen, "public_events": public_events, "stats": club_stats()},
+        {"form": form, "chairmen": chairmen, "public_events": public_events, "stats": club_stats(), "memberships": memberships()},
     )
 
 

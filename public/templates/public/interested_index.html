@@ -121,6 +121,25 @@
                 </div>
             </div>
         </div>
+
+        {# the associations we are a member of; list in public/views.py (MEMBERSHIPS) #}
+        <h3 class="club_stats_title">Mitgliedschaften</h3>
+        <div class="partner_grid">
+            {% for m in memberships %}
+            <a class="partner_card" href="{{ m.url }}" target="_blank" rel="noopener">
+                {% if m.logo %}
+                <img src="{{ STATIC_URL }}/static/{{ m.logo }}" alt="Logo: {{ m.name }}">
+                {% else %}
+                <span class="partner_card__initials" aria-hidden="true">{{ m.initials }}</span>
+                {% endif %}
+                <div class="partner_card__body">
+                    <p class="partner_card__kind">Mitglied im</p>
+                    <h3>{{ m.name }}</h3>
+                    <p class="partner_card__link">{{ m.host }} <i class="fas fa-external-link-alt"></i></p>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
         <div style="display:flex;flex-wrap: wrap;margin-top: 30px;">
             <div class="col-4">
                 <div class="padding_all_small">
@@ -471,30 +490,6 @@
                 </div>
             </div>
         </section>
-    </div>
-    {% endblock %}
-    {% block content4 %}
-    <div class="frame">
-        <h1>Mitgliedschaften und Partner</h1>
-        {# same look as the contact cards below: logo left, text right, the whole card is the link #}
-        <div class="partner_grid">
-            <a class="partner_card" href="https://parkour-deutschland.de" target="_blank" rel="noopener">
-                <img src="{{ STATIC_URL }}/static/media/partners/DPV.png" alt="Logo des Deutschen Parkourverbands">
-                <div class="partner_card__body">
-                    <p class="partner_card__kind">Mitglied im</p>
-                    <h3>Deutscher Parkourverband e.V.</h3>
-                    <p class="partner_card__link">parkour-deutschland.de <i class="fas fa-external-link-alt"></i></p>
-                </div>
-            </a>
-            <a class="partner_card" href="https://parkour-erfurt.de" target="_blank" rel="noopener">
-                <img src="{{ STATIC_URL }}/static/media/partners/pkef.png" alt="Logo von Parkour Erfurt">
-                <div class="partner_card__body">
-                    <p class="partner_card__kind">Partnerverein</p>
-                    <h3>Parkour Erfurt e.V.</h3>
-                    <p class="partner_card__link">parkour-erfurt.de <i class="fas fa-external-link-alt"></i></p>
-                </div>
-            </a>
-        </div>
     </div>
     {% endblock %}
     {% block chairmen %}

@@ -2250,33 +2250,59 @@ footer{
         font-size: 1rem;
     }
 }
-/* "Mitgliedschaften und Partner" on the interested page: built like the contact cards */
+/* "Mitgliedschaften" on the interested page: built like the contact cards; columns as the stats
+   above it (1 / 2 with the third centred / 3), the same side margins */
 .partner_grid{
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));  // fit: the two cards share the full width
+    grid-template-columns: minmax(0, 1fr);
     gap: $padding_small;
-    @media (max-width: 600px){
-        grid-template-columns: minmax(0, 1fr);
+    margin: $padding_small $padding_small 0 $padding_small;
+    @media (min-width: $tablet){
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        > :nth-child(3){
+            grid-column: 1 / -1;
+            justify-self: center;
+            width: calc(50% - #{$padding_small} / 2);
+        }
+    }
+    @media (min-width: $desktop){
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        > :nth-child(3){
+            grid-column: auto;
+            justify-self: stretch;  // centred (tablet rule above), it would shrink to its content
+            width: auto;
+        }
     }
 }
 .partner_card{
     display: flex;
-    gap: $padding_big;
+    gap: $padding_medium;
     align-items: center;
-    padding: $padding_big;
+    padding: $padding_medium;
     background-color: $tertiary_bg;
     border-radius: 4px;
     text-align: left;
     transition: background-color 0.15s;
     &:hover, &:focus-visible{
         background-color: $quartiary_bg;
+        .partner_card__initials{ background-color: lighten($primary, 6%); }
     }
-    img{
-        width: 80px;
-        height: 80px;
+    img, &__initials{
+        width: 64px;
+        height: 64px;
         border-radius: 4px;
         object-fit: contain;
         flex-shrink: 0;
+    }
+    // stands in for a logo that isn't there yet
+    &__initials{
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: $primary;
+        color: white;
+        font-weight: 600;
+        letter-spacing: 0.05em;
     }
     &__body{
         min-width: 0;
@@ -2286,7 +2312,7 @@ footer{
         h3{
             margin: 2px 0 4px 0;
             color: white;
-            font-size: 1.2rem;
+            font-size: 1.1rem;
             text-transform: none;
         }
     }
