@@ -492,6 +492,10 @@ class Chairman(models.Model):
     # switched off instead of deleted, so the public profile is kept for later
     active = models.BooleanField("Aktiv", default=True)
     show = MultiSelectField(choices=choices, blank=True, max_length=300)
+    # the board that represents the club legally (vertretungsberechtigter Vorstand)
+    bgb26 = models.BooleanField("Vorstand nach § 26 BGB", default=False)
+    # the role shown publicly, e.g. "Vorsitz" or "Kassenwart*in"
+    public_label = models.CharField("Öffentliche Bezeichnung", max_length=100, blank=True)
 
     def __str__(self):
         return f"Vorstand: {self.user.first_name} {self.user.last_name}"

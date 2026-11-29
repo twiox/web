@@ -1,0 +1,16 @@
+{# one section of "Das Team": a card per person with photo and name #}
+<div class="team_grid">
+    {% for person in people %}
+    <div class="team_card">
+        {% if person.image %}
+        <img class="team_card__photo" src="{{ person.image }}" alt="Foto von {{ person.name }}">
+        {% else %}
+        <span class="team_card__photo team_card__photo--empty" aria-hidden="true">{{ person.first_name|first|upper }}</span>
+        {% endif %}
+        <span class="team_card__name">{{ person.name }}</span>
+        {% for label in person.labels %}<span class="team_card__label">{{ label }}</span>{% endfor %}
+    </div>
+    {% empty %}
+    <p class="member_panel__hint">Noch niemand eingetragen.</p>
+    {% endfor %}
+</div>

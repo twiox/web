@@ -529,11 +529,6 @@ strong{
 /*Event Detail */
 
 /*Trainer/Chairman Overview*/
-.team_picture{
-    width: 100%;
-    height: 100%;
-}
-
 .competences{
     overflow:visible;
     li{
@@ -2250,13 +2245,12 @@ footer{
         font-size: 1rem;
     }
 }
-/* "Mitgliedschaften" on the interested page: built like the contact cards; columns as the stats
-   above it (1 / 2 with the third centred / 3), the same side margins */
+/* "Mitgliedschaften" at the bottom of the interested page: built like the contact cards; columns as
+   the stats (1 / 2 with the third centred / 3) */
 .partner_grid{
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: $padding_small;
-    margin: $padding_small $padding_small 0 $padding_small;
     @media (min-width: $tablet){
         grid-template-columns: repeat(2, minmax(0, 1fr));
         > :nth-child(3){
@@ -3680,6 +3674,126 @@ label.mdc-text-field--filled.mdc-text-field--disabled{
     &:hover, &:focus-visible{
         background-color: $primary_hover;
         color: white;
+    }
+}
+// "Der Verein in Worten": the three subpage cards, on the grid of the stats (.club_stats) and in
+// its tiles; an icon above the h4
+.club_pages{
+    &__card{
+        align-items: center;
+        justify-content: center;
+        gap: $padding_medium;
+        padding: $padding_big $padding_medium;
+        h4{
+            margin: 0;
+        }
+    }
+    &__icon{
+        height: 150px;
+        width: auto;
+    }
+    // hover: a light grey; the card whose panel is open: a blue line at the bottom (as a shadow, so
+    // the card keeps its height). Doubled class: beats the tile's own background
+    &__card.club_pages__card{
+        transition: background-color 0.15s ease-in-out;
+        &:hover, &:focus-visible{
+            background-color: $quartiary_bg;
+        }
+    }
+    &__card--open{
+        box-shadow: inset 0 -3px 0 $primary;
+    }
+}
+// "Das Team": a card per trainer and board member, photo and name, in a section per role
+// everything below the photo: more room than the panel's own padding
+.team_sections{
+    padding: $padding_small $padding_big $padding_medium $padding_big;
+    > h4.team_heading{
+        margin: $padding_big 0 $padding_small 0;
+        text-align: center;
+        &:first-child{
+            margin-top: 0;
+        }
+    }
+}
+// wrapping flex instead of a grid: a row that isn't full (e.g. four board members) is centred.
+// --per-row cards per row, each that share of the width minus the gaps
+.team_grid{
+    --per-row: 2;  // phones
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: $padding_small;
+    @media (min-width: $tablet){
+        --per-row: 4;
+    }
+    @media (min-width: $desktop){
+        --per-row: 6;  // at most six per row
+    }
+    > .team_card{
+        flex: 0 0 calc((100% - (var(--per-row) - 1) * #{$padding_small}) / var(--per-row));
+        min-width: 0;
+    }
+}
+.team_card{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: $padding_medium $padding_small;
+    text-align: center;
+    &__photo{
+        width: 120px;
+        height: 120px;
+        border-radius: 50%;
+        object-fit: cover;
+        &--empty{
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: $quartiary_bg;
+            color: $header_col;
+            font-size: 2.2rem;
+            font-weight: 300;
+        }
+    }
+    &__name{
+        margin-top: 4px;
+    }
+    // the board member's role (public_label), right below the name
+    &__label{
+        margin-top: -4px;
+        color: grey;
+        font-size: $font_small;
+    }
+}
+// trial: a wide photo at the top of the team panel, a strip with a parallax effect: the photo is
+// taller than the strip and moved by the script in club/team.html
+.team_photo{
+    position: relative;
+    height: 320px;
+    margin-bottom: $padding_medium;
+    overflow: hidden;
+    img{
+        position: absolute;
+        top: -20%;
+        left: 0;
+        width: 100%;
+        height: 140%;
+        object-fit: cover;
+        will-change: transform;
+    }
+}
+// the panel of a card ("Unser Angebot", "Philosophie", "Das Team"), below the cards
+.club_panel{
+    margin: $padding_small $padding_small 0 $padding_small;
+    padding: $padding_medium;
+    background-color: $tertiary_bg;
+    > h4{
+        margin: $padding_medium 0 $padding_small 0;
+        &:first-of-type{
+            margin-top: 0;
+        }
     }
 }
 .club_stats_title{

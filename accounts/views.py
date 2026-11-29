@@ -245,7 +245,7 @@ class ChairmanDeleteView(LoginRequiredMixin, BoardRequiredMixin, DeleteView):
 
 class ChairmanUpdateView(LoginRequiredMixin, BoardRequiredMixin, UpdateView):
     model = Chairman
-    fields = ["public_telnr", "public_email", "competences", "image", "show"]
+    fields = ["public_label", "public_telnr", "public_email", "competences", "image", "show", "bgb26"]
     template_name = "accounts/chairman_form.html"
 
     def get_context_data(self, **kwargs):

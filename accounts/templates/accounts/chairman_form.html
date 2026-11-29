@@ -22,6 +22,16 @@
                 {% endfor %}
             {% endif %}
             <div class ="inner_form padding_all_big flex_center">
+                {% for error in form.public_label.errors %}
+                    <p style="color:red;">{{error}}</p>
+                {% endfor %}
+                <label class="mdc-text-field mdc-text-field--filled public_label">
+                    <span class="mdc-text-field__ripple"></span>
+                    <input type="text" class="mdc-text-field__input" aria-labelledby="public_label-label" name="public_label" maxlength="100"
+                           value="{% if form.is_bound %}{{ form.data.public_label }}{% else %}{{ form.instance.public_label }}{% endif %}">
+                    <span class="mdc-floating-label" id="public_label-label">Öffentliche Bezeichnung (z. B. Vorsitz)</span>
+                    <span class="mdc-line-ripple"></span>
+                </label>
                 {% if form.public_telnr.errors %}
                 {% for error in form.public_telnr.errors %}
                     <p style="color:red;">{{error}}</p>
@@ -96,6 +106,16 @@
                     </label>
                 </div>
                 {% endfor %}
+                {% for error in form.bgb26.errors %}
+                    <p style="color:red;">{{error}}</p>
+                {% endfor %}
+                <div style="text-align:left; margin-top: 10px;">
+                    <label for="id_bgb26">
+                    <input id="id_bgb26" name="bgb26" type="checkbox"
+                        {% if form.is_bound %}{% if form.data.bgb26 %}checked{% endif %}{% elif form.instance.bgb26 %}checked{% endif %}>
+                    Vorstand nach § 26 BGB
+                    </label>
+                </div>
                 <button class="form_button padding_all_small" style="margin:20px auto;" type="submit">
                     <span >OK</span>
                 </button>

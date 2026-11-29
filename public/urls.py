@@ -10,17 +10,6 @@ interested_urlpatterns = [
     path("FSJ", views.fsj_view, name='fsj'),
     path("nebenjob", views.nebenjob_view, name='nebenjob'),
     path(
-        "team/neu/leipzig/",
-        views.TeamerLeipzigCreateView.as_view(),
-        name="teamer_leipzig_create",
-    ),
-    path(
-        "team/<int:pk>/ändern/", views.TeamerUpdateView.as_view(), name="teamer_update"
-    ),
-    path(
-        "team/<int:pk>/löschen/", views.TeamerDeleteView.as_view(), name="teamer_delete"
-    ),
-    path(
         "events/<slug:event_slug>/",
         views.PublicEventView.as_view(),
         name="public_event",

@@ -18,15 +18,14 @@ from django.views.generic import (
 )
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.db.models import Count, F
+from django.db.models import Count, F, Prefetch
 from django.core.mail import EmailMessage
 from django.template.loader import render_to_string
 from django.conf import settings
-from .forms import OrganizerForm, ProbetrainingForm, PublicEventForm, TeamerForm, TesterForm, TrialDateFormSet, TrialGroupForm
-from members.models import Chairman, Trainer
+from .forms import OrganizerForm, ProbetrainingForm, PublicEventForm, TesterForm, TrialDateFormSet, TrialGroupForm
+from members.models import Chairman, Session, Trainer
 from members.mailing import EmailForm, email_page, html_email, recipient, reply_addresses, send_form, trainer_copies
 from .models import (
-    Teamer,
     PublicEvent,
     EventParticipant,
     EventMerch,
@@ -60,6 +59,37 @@ def memberships():
     } for name, url, logo, initials in MEMBERSHIPS]
 
 
+def team_cards():
+    """ "Das Team": the trainers and the board (active roles), each by first name (the board nach
+    § 26 BGB first, with their public label; the trainers with their training times). Someone with both roles is in both sections; the
+    photo of the section's role, else of the other one."""
+    entries = {"board": Chairman.objects.filter(active=True).select_related("user"),
+               "trainers": Trainer.objects.filter(active=True).select_related("user").prefetch_related(
+                   Prefetch("session_set", queryset=Session.objects.order_by("day_key", "start_time")))}
+    images = {}
+    for key, role_entries in entries.items():
+        for entry in role_entries:
+            if entry.image:
+                images.setdefault(entry.user_id, {})[key] = entry.image.url
+    sections = {}
+    for key, other in (("board", "trainers"), ("trainers", "board")):
+        people = [{
+            "name": entry.user.get_full_name() or entry.user.username,
+            "first_name": entry.user.first_name or entry.user.username,
+            "image": images.get(entry.user_id, {}).get(key) or images.get(entry.user_id, {}).get(other),
+            # the board: its role (public_label) below the name and, for the board nach § 26 BGB
+            # (shown first), that as well
+            "labels": [label for label in (
+                entry.public_label, "Vorstand nach § 26 BGB" if entry.bgb26 else "",
+            ) if label] if key == "board" else
+            # the trainers: their training times, each title once (in the order of the week)
+            list(dict.fromkeys(session.title for session in entry.session_set.all())),
+            "bgb26": entry.bgb26 if key == "board" else False,
+        } for entry in entries[key]]
+        sections[key] = sorted(people, key=lambda p: (not p["bgb26"], p["first_name"].lower(), p["name"].lower()))
+    return sections
+
+
 def interested_index(request):
     if request.method == "POST":
         form = ProbetrainingForm(request.POST)
@@ -88,25 +118,22 @@ def interested_index(request):
     return render(
         request,
         "public/interested_index.html",
-        {"form": form, "chairmen": chairmen, "public_events": public_events, "stats": club_stats(), "memberships": memberships()},
+        {"form": form, "chairmen": chairmen, "public_events": public_events, "stats": club_stats(), "memberships": memberships(),
+         "team": team_cards()},
     )
 
 
+# the old subpages are panels on the interested page now: their addresses open the panel there
 def interested_offers(request):
-    return render(request, "public/interested_offers.html")
+    return redirect(reverse("interested_index") + "#angebot")
 
 
 def interested_philosophy(request):
-    return render(request, "public/interested_philosophy.html", {})
+    return redirect(reverse("interested_index") + "#philosophie")
 
 
 def interested_team(request):
-    leipzig_people = Teamer.objects.all()
-    return render(
-        request,
-        "public/interested_team.html",
-        {"leipzig_people": leipzig_people},
-    )
+    return redirect(reverse("interested_index") + "#team")
 
 
 def tester_age_groups(testers):
@@ -548,39 +575,6 @@ def trial_group_archive(request, pk):
     archive_group(group)
     messages.add_message(request, messages.SUCCESS, f"Gruppe {group} archiviert")
     return redirect("tester_index")
-
-
-class TeamerLeipzigCreateView(LoginRequiredMixin, BoardRequiredMixin, CreateView):
-    template_name = "public/teamer_form.html"
-    model = Teamer
-    form_class = TeamerForm
-
-    def form_valid(self, form):
-        form.instance.city = "leipzig"  # before the one save (each save crops the photo again)
-        messages.add_message(self.request, messages.SUCCESS, "Neues Teammitglied erstellt")
-        return super().form_valid(form)
-
-
-class TeamerUpdateView(LoginRequiredMixin, BoardRequiredMixin, UpdateView):
-    template_name = "public/teamer_form.html"
-    model = Teamer
-    form_class = TeamerForm
-
-    def form_valid(self, form):
-        messages.add_message(self.request, messages.SUCCESS, "Teammitglied erfolgreich aktualisiert")
-        return super().form_valid(form)
-
-
-class TeamerDeleteView(LoginRequiredMixin, BoardRequiredMixin, DeleteView):
-    template_name = "public/teamer_confirm_delete.html"
-    model = Teamer
-
-    def post(self, request, *args, **kwargs):
-        messages.add_message(request, messages.SUCCESS, "Teammitglied gelöscht")
-        return self.delete(request, *args, **kwargs)
-
-    def get_success_url(self):
-        return reverse("team")
 
 
 class PublicEventCreateView(LoginRequiredMixin, BoardRequiredMixin, CreateView):

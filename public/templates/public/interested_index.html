@@ -122,68 +122,55 @@
             </div>
         </div>
 
-        {# the associations we are a member of; list in public/views.py (MEMBERSHIPS) #}
-        <h3 class="club_stats_title">Mitgliedschaften</h3>
-        <div class="partner_grid">
-            {% for m in memberships %}
-            <a class="partner_card" href="{{ m.url }}" target="_blank" rel="noopener">
-                {% if m.logo %}
-                <img src="{{ STATIC_URL }}/static/{{ m.logo }}" alt="Logo: {{ m.name }}">
-                {% else %}
-                <span class="partner_card__initials" aria-hidden="true">{{ m.initials }}</span>
-                {% endif %}
-                <div class="partner_card__body">
-                    <p class="partner_card__kind">Mitglied im</p>
-                    <h3>{{ m.name }}</h3>
-                    <p class="partner_card__link">{{ m.host }} <i class="fas fa-external-link-alt"></i></p>
-                </div>
+        <h3 class="club_stats_title">Der Verein in Worten</h3>
+        {% comment %}the club's texts: a card each opens its panel below (one at a time); old subpage
+           addresses redirect here with the panel's id as #anchor, see the script{% endcomment %}
+        <div class="club_stats club_pages">
+            <a class="club_stats__tile club_pages__card" href="#angebot" data-panel="angebot" aria-expanded="false">
+                <img class="club_pages__icon" src="{{ STATIC_URL }}/static/icons/offers.svg" alt="">
+                <h4>Unser Angebot</h4>
             </a>
-            {% endfor %}
+            <a class="club_stats__tile club_pages__card" href="#philosophie" data-panel="philosophie" aria-expanded="false">
+                <img class="club_pages__icon" src="{{ STATIC_URL }}/static/icons/philosophie.svg" alt="">
+                <h4>Philosophie</h4>
+            </a>
+            <a class="club_stats__tile club_pages__card" href="#team" data-panel="team" aria-expanded="false">
+                <img class="club_pages__icon" src="{{ STATIC_URL }}/static/icons/team.svg" alt="">
+                <h4>Das Team</h4>
+            </a>
         </div>
-        <div style="display:flex;flex-wrap: wrap;margin-top: 30px;">
-            <div class="col-4">
-                <div class="padding_all_small">
-                    <a href="{% url 'offers' %}" style="padding: 0px;">
-                        <div class="tertiary_bg padding_all_big prim_hover flex_center_vertical">
-                            <div class="flex_center">
-                                <div style="width:30%;" >
-                                    <img style="width:100%;" src="{{ STATIC_URL }}/static/icons/offers.svg">
-                                </div>
-                            </div>
-                            <p>Unser Angebot</p>
-                        </div>
-                    </a>
-                </div>
-            </div>
-            <div class="col-4">
-                <div class="padding_all_small">
-                    <a href="{% url 'philosophy' %}" style="padding: 0px;">
-                        <div class="tertiary_bg padding_all_big prim_hover flex_center_vertical">
-                            <div class="flex_center">
-                                <div style="width:30%;" >
-                                    <img style="width:100%;" src="{{ STATIC_URL }}/static/icons/philosophie.svg">
-                                </div>
-                            </div>
-                            <p>Philosophie</p>
-                        </div>
-                    </a>
-                </div>
-            </div>
-            <div class="col-4">
-                <div class="padding_all_small">
-                    <a href="{% url 'team' %}" style="padding: 0px;">
-                        <div class="tertiary_bg padding_all_big prim_hover flex_center_vertical">
-                            <div class="flex_center">
-                                <div style="width:30%;" >
-                                    <img style="width:100%;" src="{{ STATIC_URL }}/static/icons/team.svg">
-                                </div>
-                            </div>
-                            <p>Das Team</p>
-                        </div>
-                    </a>
-                </div>
-            </div>
-        </div>
+        <div class="club_panel" id="angebot" hidden>{% include "public/club/offers.html" %}</div>
+        <div class="club_panel" id="philosophie" hidden>{% include "public/club/philosophy.html" %}</div>
+        <div class="club_panel" id="team" hidden>{% include "public/club/team.html" %}</div>
+        <script>
+            (function () {
+                const cards = document.querySelectorAll('.club_pages__card');
+                function show(id, scroll) {
+                    cards.forEach(card => {
+                        const open = card.dataset.panel === id;
+                        card.setAttribute('aria-expanded', open);
+                        card.classList.toggle('club_pages__card--open', open);
+                        document.getElementById(card.dataset.panel).hidden = !open;
+                    });
+                    const panel = id && document.getElementById(id);
+                    if (panel && scroll) {
+                        const nav = document.getElementById('nav');
+                        const top = panel.getBoundingClientRect().top + window.scrollY - (nav ? nav.offsetHeight : 0) - 10;
+                        window.scrollTo({ top, behavior: 'smooth' });
+                    }
+                }
+                // a click opens the card's panel (and closes the others); on the open card it closes it
+                cards.forEach(card => card.addEventListener('click', event => {
+                    event.preventDefault();
+                    const open = card.getAttribute('aria-expanded') === 'true';
+                    show(open ? null : card.dataset.panel, !open);
+                    history.replaceState(null, '', open ? location.pathname : '#' + card.dataset.panel);
+                }));
+                // coming from an old subpage address (or a shared link): that panel opened
+                const fromHash = location.hash.slice(1);
+                if ([...cards].some(card => card.dataset.panel === fromHash)) show(fromHash, true);
+            })();
+        </script>
     </section>
     <section>
         <h2>Kinderschutz im Sport</h2>
@@ -490,6 +477,28 @@
                 </div>
             </div>
         </section>
+    </div>
+    {% endblock %}
+    {% block content4 %}
+    <div class="frame">
+        <h1>Mitgliedschaften</h1>
+        {# the associations we are a member of; list in public/views.py (MEMBERSHIPS) #}
+        <div class="partner_grid">
+            {% for m in memberships %}
+            <a class="partner_card" href="{{ m.url }}" target="_blank" rel="noopener">
+                {% if m.logo %}
+                <img src="{{ STATIC_URL }}/static/{{ m.logo }}" alt="Logo: {{ m.name }}">
+                {% else %}
+                <span class="partner_card__initials" aria-hidden="true">{{ m.initials }}</span>
+                {% endif %}
+                <div class="partner_card__body">
+                    <p class="partner_card__kind">Mitglied im</p>
+                    <h3>{{ m.name }}</h3>
+                    <p class="partner_card__link">{{ m.host }} <i class="fas fa-external-link-alt"></i></p>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
     </div>
     {% endblock %}
     {% block chairmen %}
