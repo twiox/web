@@ -1,0 +1,6 @@
+{# the sender's signature, with why the recipient gets the e-mail; at the end of the e-mail and below the message field in the form #}
+<p>---<br>
+Sportliche Grüße<br>
+{{ sender }}</p>
+<p style="color: grey;">Gesendet über die Twio-X-Website{% if reason %}<br>
+<small>{{ reason }}</small>{% endif %}</p>

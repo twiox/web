@@ -1,0 +1,86 @@
+{% extends "members/email_form.html" %}
+{# the board's e-mail to the members; the form is shared, see members/email_form.html #}
+
+{% block intro %}An alle Mitglieder, die zu den Filtern passen; jede*r bekommt eine eigene E-Mail (an die eigene Adresse, die Zusatzadressen und bei Trainer*innen auch an die öffentliche Trainer-Adresse). Der Vorstand bekommt eine Kopie.{% endblock %}
+
+{% block filters %}
+<fieldset class="email_filters" id="email_filters">
+    <legend>Empfänger*innen filtern</legend>
+    <div class="email_filters__row">
+        <span class="email_filters__label">Status</span>
+        <div class="chip_list">
+            {% for status, checked in filters.statuses %}
+            <label class="toggle_chip"><input type="checkbox" name="filter_status" value="{{ status }}" {% if checked %}checked{% endif %}><span>{{ status }}</span></label>
+            {% endfor %}
+        </div>
+    </div>
+    <div class="email_filters__row">
+        <span class="email_filters__label">Alter</span>
+        <label>von <input type="number" name="filter_age_from" min="0" max="120" value="{{ filters.age_from }}" class="email_filters__age"></label>
+        <label>bis <input type="number" name="filter_age_to" min="0" max="120" value="{{ filters.age_to }}" class="email_filters__age"></label>
+        <span class="member_panel__hint">beide Alter eingeschlossen</span>
+        <span class="member_panel__hint" id="no_birthday" hidden></span>
+    </div>
+    <div class="email_filters__row">
+        <span class="email_filters__label">Rolle</span>
+        <div class="chip_list">
+            {% for role, label, checked in filters.roles %}
+            <label class="toggle_chip"><input type="checkbox" name="filter_role" value="{{ role }}" {% if checked %}checked{% endif %}><span>nur {{ label }}</span></label>
+            {% endfor %}
+        </div>
+    </div>
+</fieldset>
+{% endblock %}
+
+{% block filter_script %}
+<script>
+    (function () {
+        const filters = document.getElementById('email_filters');
+        const number = name => {
+            const value = filters.querySelector(`[name=${name}]`).value.trim();
+            return value === '' ? null : Number(value);
+        };
+        const read = () => ({
+            statuses: [...filters.querySelectorAll('[name=filter_status]:checked')].map(box => box.value),
+            from: number('filter_age_from'),
+            to: number('filter_age_to'),
+            roles: [...filters.querySelectorAll('[name=filter_role]:checked')].map(box => box.value),
+        });
+        // statuses: one of the ticked; age: with a bound set, only members with a birthday in the range;
+        // roles: none ticked = everyone, else one of the ticked roles
+        const passes = (chip, f, ignoreAge) => {
+            const age = chip.dataset.age === '' ? null : Number(chip.dataset.age);
+            const ageSet = f.from !== null || f.to !== null;
+            return f.statuses.includes(chip.dataset.status)
+                && (ignoreAge || !ageSet || (age !== null && (f.from === null || age >= f.from) && (f.to === null || age <= f.to)))
+                && (f.roles.length === 0 || f.roles.some(role => chip.dataset[role] === '1'));
+        };
+        const update = () => {
+            const f = read();
+            window.emailRecipientFilter = chip => passes(chip, f, false);
+            window.updateRecipients();
+            // who the age filter leaves out only because the birthday is missing
+            const hint = document.getElementById('no_birthday');
+            const missing = f.from !== null || f.to !== null
+                ? [...document.querySelectorAll('#recipient_list .js_chip')].filter(chip => chip.dataset.age === '' && passes(chip, f, true)).length
+                : 0;
+            hint.hidden = missing === 0;
+            hint.textContent = `${missing} ohne Geburtstag nicht dabei`;
+        };
+        // a role is independent of the status: ticking or unticking a role ticks every status that someone
+        // with a ticked role has (all statuses again when no role is ticked)
+        filters.querySelectorAll('[name=filter_role]').forEach(box => box.addEventListener('change', () => {
+            const roles = read().roles;
+            const chips = [...document.querySelectorAll('#recipient_list .js_chip')];
+            const statuses = new Set(chips.filter(chip => roles.some(role => chip.dataset[role] === '1')).map(chip => chip.dataset.status));
+            filters.querySelectorAll('[name=filter_status]').forEach(status => {
+                status.checked = roles.length === 0 || statuses.has(status.value);
+            });
+            update();  // "input" came before this "change", with the old statuses
+        }));
+        filters.addEventListener('input', update);
+        // the shared script below defines updateRecipients; filter as soon as it is there
+        document.addEventListener('DOMContentLoaded', update);
+    })();
+</script>
+{% endblock %}

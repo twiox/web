@@ -1464,6 +1464,10 @@ footer{
             color: grey;  // as in the e-mail; the global colour rule would make it white here
         }
     }
+    // a recipient without an address: shown, but not sent to
+    .person_chip--add small{
+        color: grey;
+    }
     &__recipients{
         margin: 6px 0 0 0;
         padding: 0;
@@ -1980,6 +1984,41 @@ footer{
     }
     input:focus-visible + span{
         outline: 2px solid $primary_hover;
+    }
+}
+
+/* Board e-mail to members: filters above the recipients (accounts/board_email.html) */
+.email_filters{
+    margin: $padding_medium 0 0 0;
+    padding: $padding_small $padding_medium;
+    border: 1px solid $quartiary_bg;
+    border-radius: 4px;
+    legend{
+        padding: 0 6px;
+        color: grey;
+        font-size: $font_small;
+    }
+    &__row{
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px $padding_small;
+        margin: 6px 0;
+    }
+    &__label{
+        min-width: 4rem;
+        color: grey;
+    }
+    &__age{
+        width: 4.5rem;
+        padding: 4px 6px;
+        border: 1px solid $quartiary_bg;
+        border-radius: 4px;
+        background-color: transparent;
+        color: $font_col;
+    }
+    .chip_list{
+        margin: 0;
     }
 }
 

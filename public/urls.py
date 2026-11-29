@@ -31,6 +31,7 @@ interested_urlpatterns = [
         views.event_participant_list_view,
         name="event_participant_list",
     ),
+    path("events/<slug:event_slug>/email", views.public_event_email, name="public_event_email"),
     path(
         "events/<int:pk>/löschen",
         views.PublicEventDeleteView.as_view(),

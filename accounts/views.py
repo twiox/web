@@ -1,14 +1,15 @@
 from .dashboard import board_dashboard
 from .forms import AdditionalEmailForm, MemberForm, ProfileForm, ResetPasswordForm, ResetRequestForm
-from members.roles import BoardRequiredMixin, board_required, is_board, is_privileged
+from members.breadcrumbs import trail
+from members.mailing import EmailForm, email_page, recipient, reply_addresses, send_form, user_addresses
+from members.roles import BoardRequiredMixin, board_required, is_board
 from members.models import (
     Chairman,
     Trainer,
     Profile,
     AdditionalEmail,
-    Event,
 )
-from public.models import PublicEvent, EventParticipant, Tester
+from public.models import Tester
 from django.shortcuts import render, redirect, get_object_or_404
 from django.db import transaction
 from django.core.exceptions import PermissionDenied
@@ -18,12 +19,12 @@ from django.core.mail import EmailMessage
 from django.template.loader import render_to_string
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.sites.shortcuts import get_current_site
 from django.contrib.auth.tokens import default_token_generator
 from django.contrib.auth.decorators import (
     login_required,
-    user_passes_test,
 )
 from django.contrib.auth.models import User
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -250,45 +251,62 @@ class TwioPasswordResetConfirmView(PasswordResetConfirmView):
         return reverse("login")
 
 
-@user_passes_test(is_privileged)
-def mailing_lists(request):
-    return render(request, "accounts/mailing-lists.html")
+MEMBER_EMAIL_GREETING = "Liebe Mitglieder,"
 
 
-def emails_of(users):
-    """The users' addresses plus their additional addresses."""
-    emails = set(users.values_list("email", flat=True))
-    emails |= set(AdditionalEmail.objects.filter(user__in=users).values_list("email", flat=True))
-    return emails
+def board_email_recipients():
+    """All active members with their addresses (trainers also with their public trainer address); the
+    status, age and roles go into the chips as data-attributes for the filters in the form."""
+    users = list(User.objects.filter(is_active=True, profile__isnull=False)
+                 .select_related("profile", "trainer", "chairman").order_by("first_name", "last_name"))
+    addresses = user_addresses(users, trainer_address=True)
+    recipients = []
+    for user in users:
+        trainer, chairman = getattr(user, "trainer", None), getattr(user, "chairman", None)
+        age = user.profile.age
+        recipients.append(recipient(
+            user.pk, user.get_full_name(), addresses[user.pk],
+            status=user.profile.status, age="" if age is None else age,
+            trainer="1" if trainer and trainer.active else "", chairman="1" if chairman and chairman.active else "",
+        ))
+    return recipients
 
 
-def email_list_response(emails):
-    return JsonResponse({"string": ",".join(sorted(e for e in emails if e))})
+def board_email_filters(request):
+    """The filters of the form as they were sent (all statuses ticked when the page opens); only for showing them again."""
+    data = request.POST
+    statuses = [status for status, _ in Profile.choices]
+    checked = data.getlist("filter_status") if request.method == "POST" else statuses
+    return {
+        "statuses": [(status, status in checked) for status in statuses],
+        "age_from": data.get("filter_age_from", ""),
+        "age_to": data.get("filter_age_to", ""),
+        "roles": [(role, label, role in data.getlist("filter_role")) for role, label in [("trainer", "aktive Trainer*innen"), ("chairman", "Vorstand")]],
+    }
 
 
-@user_passes_test(is_privileged)
-def get_participants_emails(request):
-    if request.GET.get("type"):
-        event = get_object_or_404(PublicEvent, pk=request.GET.get("id"))
-        return email_list_response(EventParticipant.objects.filter(event=event).values_list("email", flat=True))
-    event = get_object_or_404(Event, pk=request.GET.get("id"))
-    # cancelled participants don't get the event mails any more
-    return email_list_response(emails_of(User.objects.filter(memberparticipant__event=event, memberparticipant__storno=False)))
-
-
-@user_passes_test(is_privileged)
-def get_all_emails(request):
-    """id is "alle" or "email_<status>"."""
-    list_id = request.GET.get("id", "")
-    if list_id == "alle":
-        users = User.objects.all()
-        trainer_emails = set(Trainer.objects.filter(active=True).values_list("trainer_email", flat=True))
-    elif list_id.startswith("email_"):
-        users = User.objects.filter(profile__status=list_id.removeprefix("email_"))
-        trainer_emails = set()
-    else:
-        raise Http404
-    return email_list_response(emails_of(users) | trainer_emails)
+@login_required
+@board_required
+def board_email(request):
+    """E-mail from the board to the members, filtered in the form by status, age and role; one e-mail
+    each, the board gets a copy. Sending: members/mailing.py."""
+    recipients = board_email_recipients()
+    info_to = [("Vorstand", settings.TO_EMAIL)]
+    reply_to, hints = reply_addresses(request.user)
+    crumbs = trail(request, "vorstand", "E-Mail an Mitglieder")
+    form = EmailForm(request.POST or None, recipients=recipients, info_to=info_to)
+    reason = ""  # no line why: members know why the board writes to them
+    if request.method == "POST" and form.is_valid():
+        text = send_form(request, form, recipients, info_to, reply_to, greeting=MEMBER_EMAIL_GREETING, reason=reason, count_missing=False)
+        if text is None:
+            messages.add_message(request, messages.ERROR, "Die E-Mails konnten nicht gesendet werden – bitte später nochmal versuchen.")
+        else:
+            messages.add_message(request, messages.SUCCESS, text)
+            return HttpResponseRedirect(reverse("chairman_index"))
+    return render(request, "accounts/board_email.html", {
+        **crumbs, "title": "E-Mail an Mitglieder", "filters": board_email_filters(request),
+        **email_page(request, form, recipients, info_to, reply_to, hints, greeting=MEMBER_EMAIL_GREETING, reason=reason),
+    })
 
 
 @login_required

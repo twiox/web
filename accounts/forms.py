@@ -240,7 +240,7 @@ class ResetRequestForm(MdcFormMixin, PasswordResetForm):
         """Our own e-mail instead of Django's (formal, partly English): German, in the club layout, with a plain-text part."""
         from django.conf import settings
 
-        from .profile import html_email  # profile.py imports this module
+        from members.mailing import html_email  # mailing.py imports this module
 
         context["valid_days"] = settings.PASSWORD_RESET_TIMEOUT // (60 * 60 * 24)
         html_email("Twio X e.V. | Passwort zurücksetzen", "accounts/emails/password_reset.html", context, [to_email]).send()

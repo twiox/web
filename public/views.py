@@ -22,7 +22,7 @@ from django.template.loader import render_to_string
 from django.conf import settings
 from .forms import OrganizerForm, ProbetrainingForm, PublicEventForm, TeamerForm, TesterForm, TrialDateFormSet, TrialGroupForm
 from members.models import Chairman
-from accounts.profile import html_email
+from members.mailing import EmailForm, email_page, html_email, recipient, reply_addresses, send_form
 from .models import (
     Teamer,
     PublicEvent,
@@ -620,6 +620,39 @@ def event_participant_list_view(request, event_slug):
         "public/eventparticipant_list.html",
         {"object_list": object_list, "event": event},
     )
+
+
+PUBLIC_EVENT_EMAIL_GREETING = "Liebe Teilnehmende,"
+
+
+@login_required
+@board_required
+def public_event_email(request, event_slug):
+    """E-mail to everyone registered for a public event, from the list of registrations; one e-mail
+    each, the board gets a copy. Sending: members/mailing.py."""
+    event = get_object_or_404(PublicEvent, slug=event_slug)
+    participants = EventParticipant.objects.filter(event=event).order_by("first_name", "last_name")
+    recipients = [recipient(p.pk, f"{p.first_name} {p.last_name}", [p.email.strip()] if p.email and p.email.strip() else [])
+                  for p in participants]
+    info_to = [("Vorstand", settings.TO_EMAIL)]
+    reply_to, hints = reply_addresses(request.user)
+    list_url = reverse("event_participant_list", args=[event.slug])
+    form = EmailForm(request.POST or None, recipients=recipients, info_to=info_to)
+    reason = f"Du bekommst diese E-Mail, da du dich für die Veranstaltung {event.title} am {event.start_date:%d.%m.%Y} angemeldet hast."
+    if request.method == "POST" and form.is_valid():
+        text = send_form(request, form, recipients, info_to, reply_to, greeting=PUBLIC_EVENT_EMAIL_GREETING, reason=reason)
+        if text is None:
+            messages.add_message(request, messages.ERROR, "Die E-Mails konnten nicht gesendet werden – bitte später nochmal versuchen.")
+        else:
+            messages.add_message(request, messages.SUCCESS, text)
+            return HttpResponseRedirect(list_url)
+    return render(request, "public/event_email.html", {
+        "object": event, "title": "E-Mail an alle",
+        "breadcrumbs": [("Interessierte", reverse("interested_index") + "#Events"), (event.title, reverse("public_event", args=[event.slug])),
+                        ("Anmeldungen", list_url)],
+        "breadcrumb_current": "E-Mail an alle", "back_url": list_url,
+        **email_page(request, form, recipients, info_to, reply_to, hints, greeting=PUBLIC_EVENT_EMAIL_GREETING, reason=reason),
+    })
 
 
 class EventParticipantDeleteView(LoginRequiredMixin, BoardRequiredMixin, DeleteView):

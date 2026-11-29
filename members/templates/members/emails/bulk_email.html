@@ -1,0 +1,7 @@
+{# e-mail to many at once (members/mailing.py): training group, board to members, event participants #}
+<p>{{ greeting }}</p>
+{{ body|linebreaks }}
+
+{% include "members/emails/_bulk_email_sender.html" %}
+
+{% include "members/emails/_footer.html" %}

@@ -1,0 +1,138 @@
+{% extends "members/base.html" %}
+{% comment %}
+E-mail to many at once (members/mailing.py): the training group, the board to the members, the
+participants of an event. Context from mailing.email_page(); the pages fill the blocks:
+intro (who gets it), options (below the message, e.g. the notice) and filters (above the recipients).
+A filter script sets window.emailRecipientFilter = chip => bool and calls window.updateRecipients().
+{% endcomment %}
+{% block navbar2 %}
+{% include "members/snippets/breadcrumbs.html" %}
+{% endblock %}
+
+{% block content %}
+<section class="member_page">
+    <div class="member_toolbar">
+        <h1>{{ title }}</h1>
+    </div>
+
+    <form method="POST" class="profile_form group_email_form">
+        {% csrf_token %}
+        <input type="hidden" name="von" value="{{ von }}">
+        <div class="session_card">
+            <p class="member_panel__hint">{% block intro %}{% endblock %}</p>
+            {% for error in form.non_field_errors %}<p class="form_error">{{ error }}</p>{% endfor %}
+            <div class="member_fields member_fields--wide">
+                {# the prefix is part of the subject in the inbox #}
+                <div class="group_email_form__subject">
+                    <span class="group_email_form__prefix" title="Steht vor jedem Betreff, damit man im Postfach sieht, woher die E-Mail kommt">{{ prefix }}</span>
+                    <div>{% include "accounts/snippets/field.html" with field=form.subject %}</div>
+                </div>
+                {# like accounts/snippets/field.html, with the fixed greeting between label and box: it is part of every e-mail, so it is not typed #}
+                <div>
+                    {% for error in form.body.errors %}<p class="form_error">{{ error }}</p>{% endfor %}
+                    <h6>{{ form.body.label }}</h6>
+                    <p class="group_email_form__greeting">{{ greeting }}</p>
+                    <label class="mdc-text-field mdc-text-field--textarea mdc-text-field--no-label">
+                        {{ form.body }}
+                        <span class="mdc-notched-outline">
+                            <span class="mdc-notched-outline__leading"></span>
+                            <span class="mdc-notched-outline__trailing"></span>
+                        </span>
+                    </label>
+                </div>
+            </div>
+            {# the same block ends every e-mail #}
+            <div class="group_email_form__preview">
+                <p class="member_panel__hint">Wird in der E-Mail unter deine Nachricht gesetzt (darunter folgt das Impressum des Vereins):</p>
+                {% include "members/emails/_bulk_email_sender.html" %}
+            </div>
+            {% block options %}{% endblock %}
+
+            {% block filters %}{% endblock %}
+            {# who gets it; removable: × leaves someone out of this e-mail; open when someone was left out before #}
+            <details class="contacts_toggle" id="recipient_list" {% if form.is_bound or open_recipients %}open{% endif %}>
+                <summary>Empfänger*innen (<span class="js_chip_count">{{ recipients|length }}</span>)</summary>
+                <ul class="chip_list group_email_form__recipients">
+                    {% for r in recipients %}
+                    <li class="person_chip js_chip{% if not r.addresses %} person_chip--add{% endif %}" {% for key, value in r.attrs.items %}data-{{ key }}="{{ value }}" {% endfor %}{% if not r.on and r.addresses %}data-removed{% endif %}>
+                        {{ r.name }} <small>{{ r.addresses|join:", "|default:"keine E-Mail-Adresse" }}</small>
+                        {% if r.addresses %}
+                        <input type="hidden" name="recipients" value="{{ r.key }}">
+                        <button type="button" class="js_chip_remove" title="Diese E-Mail nicht an {{ r.name }}" aria-label="{{ r.name }} entfernen"><i class="fas fa-times"></i></button>
+                        {% endif %}
+                    </li>
+                    {% empty %}
+                    <li class="member_panel__hint">Noch niemand auf der Liste.</li>
+                    {% endfor %}
+                    <li class="member_panel__hint js_chip_none" hidden>an niemanden</li>
+                </ul>
+                {% for error in form.recipients.errors %}<p class="form_error">{{ error }}</p>{% endfor %}
+                <p class="js_chip_reset" hidden><a href="#" class="more_info_button">Alle wieder hinzufügen</a></p>
+            </details>
+        </div>
+        {# who else gets it and where replies go: the same addresses the view sends with #}
+        <div class="group_email_form__routing">
+            <p><span>Geht außerdem an:</span></p>
+            <div id="info_chips">
+                <ul class="chip_list group_email_form__info">
+                    {% for name, address, on in info_to %}
+                    <li class="person_chip js_chip" {% if not on %}data-removed{% endif %}>
+                        {{ name }} <small>{{ address }}</small>
+                        <input type="hidden" name="info_to" value="{{ address }}">
+                        <button type="button" class="js_chip_remove" title="Diese E-Mail nicht an {{ address }}" aria-label="{{ name }} entfernen"><i class="fas fa-times"></i></button>
+                    </li>
+                    {% endfor %}
+                    <li class="member_panel__hint js_chip_none" hidden>nur an die Empfänger*innen</li>
+                </ul>
+                {% for error in form.info_to.errors %}<p class="form_error">{{ error }}</p>{% endfor %}
+                <p class="js_chip_reset" hidden><a href="#" class="more_info_button">Alle wieder hinzufügen</a></p>
+            </div>
+            <p><span>Antworten gehen an:</span> {{ reply_to|join:", " }}</p>
+            {% for hint in address_hints %}<p class="member_panel__hint">{{ hint }}</p>{% endfor %}
+        </div>
+        <button type="submit" class="form_button member_form__submit" {% if not recipients %}disabled{% endif %}>Senden</button>
+        <p style="text-align: center;"><a class="more_info_button" href="{{ back_url }}">Abbrechen</a></p>
+    </form>
+</section>
+
+{% block filter_script %}{% endblock %}
+<script>
+    document.querySelectorAll('.group_email_form .mdc-text-field').forEach(field => mdc.textField.MDCTextField.attachTo(field));
+    // a chip is shown when it isn't removed (×) and passes the page's filter (recipients only);
+    // a hidden chip's field is not sent. "Alle wieder hinzufügen" brings back the removed ones.
+    const boxes = ['recipient_list', 'info_chips'].map(id => {
+        const box = document.getElementById(id);
+        const chips = [...box.querySelectorAll('.js_chip')];
+        chips.forEach(chip => {
+            chip.removed = chip.hasAttribute('data-removed');
+            const remove = chip.querySelector('.js_chip_remove');
+            if (remove) remove.addEventListener('click', () => { chip.removed = true; window.updateRecipients(); });
+        });
+        box.querySelector('.js_chip_reset a').addEventListener('click', event => {
+            event.preventDefault();
+            chips.forEach(chip => chip.removed = false);
+            window.updateRecipients();
+        });
+        return {box, chips, filtered: id === 'recipient_list'};
+    });
+    window.updateRecipients = () => boxes.forEach(({box, chips, filtered}) => {
+        const filter = (filtered && window.emailRecipientFilter) || (() => true);
+        const matching = chips.filter(filter);
+        let sent = 0, removed = 0;
+        chips.forEach(chip => {
+            const input = chip.querySelector('input');
+            const shown = matching.includes(chip) && !chip.removed;
+            chip.hidden = !shown;
+            if (input) input.disabled = !shown;
+            if (input && matching.includes(chip)) chip.removed ? removed++ : sent++;
+        });
+        const sendable = sent + removed;
+        box.querySelector('.js_chip_reset').hidden = removed === 0;
+        box.querySelector('.js_chip_none').hidden = sent > 0 || chips.length === 0;
+        const count = box.querySelector('.js_chip_count');
+        if (count) count.textContent = removed ? `${sent} von ${sendable}` : sent;
+        if (filtered) box.closest('form').querySelector('[type=submit]').disabled = sent === 0 && !boxes[1].chips.some(c => !c.removed);
+    });
+    window.updateRecipients();
+</script>
+{% endblock %}

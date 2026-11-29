@@ -1,7 +1,5 @@
 """The member's own profile page (/mitglieder/profil/): personal data, login e-mail, username,
 password, further e-mail addresses, a message to the board, and cancelling the membership."""
-import html as html_lib
-import re
 from datetime import date, datetime
 
 from django.conf import settings
@@ -10,15 +8,14 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.models import User
 from django.contrib.auth.views import PasswordChangeView as DjangoPasswordChangeView
-from django.core.mail import EmailMessage, EmailMultiAlternatives, get_connection
+from django.core.mail import EmailMessage, get_connection
 from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
-from django.template.loader import render_to_string
 from django.urls import path, reverse, reverse_lazy
-from django.utils.html import strip_tags
 from django.views.decorators.http import require_POST
 from django.views.generic import FormView, UpdateView
 
+from members.mailing import html_email
 from members.models import AdditionalEmail, Profile
 
 from .forms import (
@@ -70,20 +67,6 @@ class UserDetailView(LoginRequiredMixin, UpdateView):
         email.send()
         messages.add_message(request, messages.SUCCESS, "Nachricht erfolgreich versendet")
         return HttpResponseRedirect(reverse("profile_detail"))
-
-
-def html_email(subject, template, context, to, reply_to=None):
-    """An HTML e-mail with a plain-text version for mail apps without HTML."""
-    html = render_to_string(template, context)
-    text = re.sub(r"<br\s*/?>\s*", "\n", html)
-    text = re.sub(r"<hr\s*/?>", "\n\n___\n\n", text)
-    text = re.sub(r"</(p|li|ul|h\d)>", "\n\n", text)
-    # without the indentation of the HTML source
-    text = "\n".join(line.strip() for line in html_lib.unescape(strip_tags(text)).splitlines())
-    text = re.sub(r"\n{3,}", "\n\n", text).strip()
-    message = EmailMultiAlternatives(subject, text, settings.DEFAULT_FROM_EMAIL, to, reply_to=reply_to)
-    message.attach_alternative(html, "text/html")
-    return message
 
 
 @login_required

@@ -25,11 +25,9 @@
 
     <div class="member_toolbar">
         <input class="searchbar" id="participant_search" type="search" placeholder="Suche nach Name, E-Mail, Notiz …">
-        <button type="button" class="table_action" id="copy_emails" data-url="{% url 'get_participants_emails' %}?id={{ object.pk }}">
-            <i class="far fa-envelope"></i> E-Mails kopieren
-        </button>
+        <a class="table_action table_action--primary" href="{% url 'event_email' object.pk %}"><i class="far fa-envelope"></i> E-Mail an alle</a>
         <a class="table_action table_action--primary" href="{% url 'event_checkin' object.pk %}"><i class="fas fa-clipboard-check"></i> Check-in</a>
-        <a class="table_action" href="{% url 'event_participants_csv' object.pk %}"><i class="fas fa-file-csv"></i> CSV herunterladen</a>
+        <a class="table_action table_action--primary" href="{% url 'event_participants_csv' object.pk %}"><i class="fas fa-file-csv"></i> CSV herunterladen</a>
     </div>
 
     <div class="member_table_wrapper tertiary_bg">
@@ -234,18 +232,6 @@
         const response = await fetch(cell.dataset.url, { method: 'POST', body });
         if (response.ok) window.location.reload();
         else showMessage('Aktion fehlgeschlagen');
-    });
-
-    document.getElementById('copy_emails').addEventListener('click', async event => {
-        const response = await fetch(event.currentTarget.dataset.url);
-        if (!response.ok) return showMessage('E-Mails konnten nicht geladen werden');
-        const emails = (await response.json()).string;
-        try {
-            await navigator.clipboard.writeText(emails);
-            showMessage(emails ? `${emails.split(',').length} E-Mail-Adressen kopiert` : 'Keine E-Mail-Adressen');
-        } catch (error) {
-            showMessage('Kopieren nicht möglich (Browser-Berechtigung fehlt)');
-        }
     });
 
     // documents: toggle public/orga or delete, then reload the list

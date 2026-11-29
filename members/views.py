@@ -14,6 +14,7 @@ from django.views.generic import (
     DeleteView,
 )
 from .event_dashboard import event_dashboard
+from .mailing import EmailForm, email_page, recipient, reply_addresses, send_form, user_addresses
 from .roles import BoardRequiredMixin, PrivilegedRequiredMixin, board_required, privileged_required, is_board, is_chairman, is_privileged, is_trainer
 from .models import (
     Event,
@@ -45,6 +46,7 @@ from .forms import (
     MessageForm,
     EventFileForm,
 )
+from django.conf import settings
 from django.contrib import messages
 from datetime import datetime, timedelta
 from django.utils.text import slugify
@@ -391,6 +393,40 @@ class EventUnParticipateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView
     def test_func(self):
         event = self.get_object()
         return event_test_func(self.request, event)
+
+
+EVENT_EMAIL_GREETING = "Liebe Teilnehmende,"
+
+
+@login_required
+@privileged_required
+def event_email(request, pk):
+    """E-mail to everyone registered for an event (not the cancelled ones), from the orga page; one
+    e-mail each, the board gets a copy. Sending: members/mailing.py."""
+    event = get_object_or_404(Event, pk=pk)
+    users = [p.user for p in MemberParticipant.objects.filter(event=event, storno=False, user__isnull=False)
+             .select_related("user").order_by("user__first_name", "user__last_name")]
+    addresses = user_addresses(users)
+    recipients = [recipient(user.pk, user.get_full_name(), addresses[user.pk]) for user in users]
+    info_to = [("Vorstand", settings.TO_EMAIL)]
+    reply_to, hints = reply_addresses(request.user)
+    orga_url = reverse("event_participants", args=[event.pk])
+    form = EmailForm(request.POST or None, recipients=recipients, info_to=info_to)
+    date = f" am {event.start_date:%d.%m.%Y}" if event.start_date else ""
+    reason = f"Du bekommst diese E-Mail, da du für die Veranstaltung {event.title}{date} angemeldet bist."
+    if request.method == "POST" and form.is_valid():
+        text = send_form(request, form, recipients, info_to, reply_to, greeting=EVENT_EMAIL_GREETING, reason=reason)
+        if text is None:
+            messages.add_message(request, messages.ERROR, "Die E-Mails konnten nicht gesendet werden – bitte später nochmal versuchen.")
+        else:
+            messages.add_message(request, messages.SUCCESS, text)
+            return HttpResponseRedirect(orga_url)
+    return render(request, "members/event_email.html", {
+        "object": event, "title": "E-Mail an alle",
+        "breadcrumbs": [("Mitglieder", reverse("index") + "#events"), (event.title, reverse("event_detail", args=[event.pk])), ("Orga", orga_url)],
+        "breadcrumb_current": "E-Mail an alle", "back_url": orga_url,
+        **email_page(request, form, recipients, info_to, reply_to, hints, greeting=EVENT_EMAIL_GREETING, reason=reason),
+    })
 
 
 # offered as buttons on the orga page; members have to accept them when signing up

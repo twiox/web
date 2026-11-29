@@ -2,7 +2,8 @@ from .forms import GroupEmailForm, TrainerForm, TrainerSelfForm
 from .models import TrainingSessionEntry, TrainingSessionParticipant, month_of
 from django.contrib import messages
 from django.shortcuts import render, get_object_or_404
-from members.models import AdditionalEmail, Message, Trainer, Session, Profile
+from members.mailing import email_page, recipient, reply_addresses, send_form, user_addresses
+from members.models import Message, Trainer, Session, Profile
 from members.breadcrumbs import trail, with_von
 from members.roles import BoardRequiredMixin, PrivilegedRequiredMixin, TrainerRequiredMixin, is_privileged, is_trainer
 from public.models import TrialGroup
@@ -16,16 +17,9 @@ from django.contrib.auth.decorators import user_passes_test
 from django.views.decorators.http import require_POST
 from datetime import date, datetime, timedelta
 from django.conf import settings
-import html as html_lib
-import re
-from django.core.mail import EmailMultiAlternatives, get_connection
-from django.template.loader import render_to_string
-from django.utils.html import strip_tags
 from django.db.models import Count, Max, Q
 from itertools import groupby
-import logging
 
-logger = logging.getLogger(__name__)
 
 
 @user_passes_test(is_trainer)
@@ -268,17 +262,13 @@ def trainer_group_note(request, pk, profile_pk):
     return JsonResponse({"success": True})
 
 
-# shown before the subject in the form too, so members see in their inbox where the e-mail comes from
-GROUP_EMAIL_PREFIX = "Twio X e.V. | "
 # the e-mail goes to the whole group, so it opens with this; shown above the message field as well
 GROUP_EMAIL_GREETING = "Liebe Trainingsgruppe,"
 
 
-def group_email_addresses(user, session):
+def group_email_copies(session):
     """Besides the participants, the e-mail goes to the board (TO_EMAIL) and to every trainer of the
-    training time, with their public trainer address; replies go to the board and the sender's public
-    trainer address. Trainers without one are skipped, with a hint in the form. An address with special
-    characters before the @ stays out of Reply-To: it would empty the whole header."""
+    training time, with their public trainer address. Trainers without one are skipped, with a hint in the form."""
     info_to, hints = [("Vorstand", settings.TO_EMAIL)], []
     for trainer in session.trainer.select_related("user").order_by("user__first_name"):
         address = (trainer.trainer_email or "").strip()
@@ -286,126 +276,49 @@ def group_email_addresses(user, session):
             info_to.append((trainer.user.get_full_name(), address))
         else:
             hints.append(f"{trainer.user.get_full_name()} hat keine öffentliche Trainer-E-Mail-Adresse und bekommt die E-Mail nicht.")
-    own = getattr(user, "trainer", None)
-    own_address = (own.trainer_email or "").strip() if own else ""
-    reply_to = [settings.TO_EMAIL]
-    if not own_address:
-        # the board gets the replies through TO_EMAIL anyway, so only trainers need the hint
-        if own:
-            hints.append("Du hast keine öffentliche Trainer-E-Mail-Adresse, Antworten gehen deshalb nur an den Vorstand."
-                         " Du kannst sie unter „Meine Daten“ eintragen.")
-    elif not own_address.isascii():
-        hints.append(f"Deine Adresse {own_address} enthält Sonderzeichen und kann nicht als Antwortadresse eingetragen werden.")
-    else:
-        reply_to.append(own_address)
     unique = {}
     for name, address in info_to:
         unique.setdefault(address, name)  # e.g. a trainer whose public address is the club address
-    return [(name, address) for address, name in unique.items()], list(dict.fromkeys(reply_to)), hints
-
-
-def group_email_context(addresses, recipients, form):
-    """The chips of the form: participants and the board/trainers, after a failed post in the state they were sent."""
-    info_to, reply_to, hints = addresses
-    posted = form.is_bound
-    kept_info = set(form.data.getlist("info_to")) if posted else {a for _, a in info_to}
-    kept_recipients = set(form.data.getlist("recipients")) if posted else {str(p.pk) for p, a in recipients if a}
-    return {
-        "info_to": [(name, address, address in kept_info) for name, address in info_to],
-        "recipients": [(profile, addresses, str(profile.pk) in kept_recipients) for profile, addresses in recipients],
-        "reply_to": reply_to,
-        "address_hints": hints,
-    }
+    return [(name, address) for address, name in unique.items()], hints
 
 
 def group_recipients(session):
     """Everyone on the list with their addresses: the own one and the additional ones (e.g. a parent's)."""
     participants = group_participants(session)
-    extra = {}
-    for user_id, email in AdditionalEmail.objects.filter(user__in=[p.user_id for p in participants]).values_list("user", "email"):
-        extra.setdefault(user_id, []).append(email)
-    recipients = []
-    for profile in participants:
-        addresses = list(dict.fromkeys(e.strip() for e in [profile.user.email, *extra.get(profile.user_id, [])] if e and e.strip()))
-        recipients.append((profile, addresses))
-    return recipients
-
-
-def send_each(connection, mails):
-    """Sends the e-mails one at a time, so a refused address (e.g. with an umlaut) only misses that one.
-    mails: (label, build) pairs; returns the labels whose e-mail could not be sent."""
-    failed = []
-    for label, build in mails:
-        try:
-            connection.send_messages([build()])
-        except Exception:
-            logger.exception("group e-mail to %s failed", label)
-            failed.append(label)
-            connection.close()  # opened again for the next one, in case the error broke the connection
-    return failed
+    addresses = user_addresses([p.user for p in participants])
+    return [recipient(p.user_id, p.user.get_full_name(), addresses[p.user_id]) for p in participants]
 
 
 @user_passes_test(is_privileged)
 def trainer_group_email(request, pk):
     """Writes to everyone on a training time's list, one e-mail each; the board and the training time's
-    trainers get the same e-mail (see group_email_addresses). Participants, board and trainers can be
-    left out in the form. Optionally also a notice at the training time."""
+    trainers get the same e-mail (see group_email_copies). Participants, board and trainers can be
+    left out in the form. Optionally also a notice at the training time. Sending: members/mailing.py."""
     session = get_object_or_404(Session, pk=pk)
     recipients = group_recipients(session)
-    reachable = [(p, a) for p, a in recipients if a]
-    addresses = group_email_addresses(request.user, session)
-    info_choices, reply_to, _ = addresses
+    info_to, hints = group_email_copies(session)
+    reply_to, reply_hints = reply_addresses(request.user)
     crumbs = group_trail(request, session, current="E-Mail an alle")
-    form = GroupEmailForm(
-        request.POST or None, info_choices=info_choices,
-        recipient_choices=[(str(p.pk), p.user.get_full_name()) for p, _ in reachable],
-    )
+    form = GroupEmailForm(request.POST or None, recipients=recipients, info_to=info_to)
+    reason = (f"Du bekommst diese E-Mail, da du für die Trainingszeit {session.title} ({session.weekday} {session.format_start_time} Uhr)"
+              " eingetragen bist. Du kannst dich im Mitgliederbereich von der Trainingszeit abmelden, wenn du keine E-Mails"
+              " zu dieser Trainingszeit mehr bekommen möchtest.")
     if request.method == "POST" and form.is_valid():
-        subject, body = form.cleaned_data["subject"], form.cleaned_data["body"]
-        context = {"body": body, "sender": request.user.get_full_name(), "session": session, "greeting": GROUP_EMAIL_GREETING}
-
-        def mail(to):
-            html = render_to_string("trainer/emails/group_email.html", context)
-            # for mail apps without HTML: keep line and paragraph breaks, then drop the tags
-            text = re.sub(r"<br\s*/?>\s*", "\n", html)
-            text = re.sub(r"<hr\s*/?>", "\n\n___\n\n", text)  # the line above the club footer
-            text = re.sub(r"</(p|li|ul|h\d)>", "\n\n", text)
-            text = re.sub(r"[ \t]+\n", "\n", html_lib.unescape(strip_tags(text)))
-            text = re.sub(r"\n{3,}", "\n\n", text).strip()
-            message = EmailMultiAlternatives(GROUP_EMAIL_PREFIX + subject, text, settings.DEFAULT_FROM_EMAIL, to, reply_to=reply_to)
-            message.attach_alternative(html, "text/html")
-            return message
-
-        chosen = set(form.cleaned_data["recipients"])
-        selected = [(p, a) for p, a in reachable if str(p.pk) in chosen]
-        connection = get_connection()
-        failed = send_each(connection, [(p.user.get_full_name(), lambda a=a: mail(a)) for p, a in selected])
-        if selected and len(failed) == len(selected):
-            # nobody got it (e.g. the mail server is down): nothing else is sent, so trying again sends no duplicates
-            connection.close()
+        text = send_form(request, form, recipients, info_to, reply_to, greeting=GROUP_EMAIL_GREETING, reason=reason)
+        if text is None:
             messages.add_message(request, messages.ERROR, "Die E-Mails konnten nicht gesendet werden – bitte später nochmal versuchen.")
         else:
-            info_to = form.cleaned_data["info_to"]  # the chips left in the form, only from the offered addresses
-            failed_info = send_each(connection, [(address, lambda address=address: mail([address])) for address in info_to])
-            connection.close()
-            missing = len(recipients) - len(reachable)
-            text = f"E-Mail an {len(selected) - len(failed)} Teilnehmende gesendet"
-            if missing:
-                text += f" ({missing} ohne E-Mail-Adresse)"
-            if failed or failed_info:
-                text += f"; nicht an {', '.join(failed + failed_info)}"
             if form.cleaned_data["notice"]:
+                subject, body = form.cleaned_data["subject"], form.cleaned_data["body"]
                 notice = Message.objects.create(title=subject, message=body, author=request.user, display="sessions",
                                                 autodelete=datetime.now() + timedelta(days=3))
                 notice.sessions.add(session)
                 text += ", Hinweis bei der Trainingszeit angelegt"
-            messages.add_message(request, messages.WARNING if failed or failed_info else messages.SUCCESS, text)
+            messages.add_message(request, messages.SUCCESS, text)
             return HttpResponseRedirect(crumbs["back_url"])
     return render(request, "trainer/training_group_email.html", {
-        **crumbs,
-        "object": session, "form": form,
-        "prefix": GROUP_EMAIL_PREFIX, "greeting": GROUP_EMAIL_GREETING, "sender": request.user.get_full_name(), "session": session,
-        **group_email_context(addresses, recipients, form),
+        **crumbs, "object": session, "title": "E-Mail an alle",
+        **email_page(request, form, recipients, info_to, reply_to, hints + reply_hints, greeting=GROUP_EMAIL_GREETING, reason=reason),
     })
 
 

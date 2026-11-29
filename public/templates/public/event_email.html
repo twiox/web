@@ -1,0 +1,4 @@
+{% extends "members/email_form.html" %}
+{# e-mail to the participants of a public event, from the list of registrations; the form is shared, see members/email_form.html #}
+
+{% block intro %}An alle, die sich für {{ object.title }} angemeldet haben; jede*r bekommt eine eigene E-Mail. Der Vorstand bekommt eine Kopie.{% endblock %}

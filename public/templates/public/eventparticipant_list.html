@@ -72,11 +72,7 @@
         </div>
     </div>
     <br>
-    <span style='width:150px;display:block;cursor:pointer'>
-        <div id='{{event.pk}}' class='mail_click padding_all_small tertiary_bg prim_hover'>
-            Mailverteiler
-        </div>
-    </span>  
+    <p><a class="table_action table_action--primary" href="{% url 'public_event_email' event.slug %}"><i class="far fa-envelope"></i> E-Mail an alle</a></p>
 </section>
 <script>
     $(document).ready(function(){
@@ -86,16 +82,6 @@
                 $("#"+index+"_row").css("background-color",'DarkGreen');
             }
         });            
-    });
-    $('.mail_click').on('click', function(){
-        $.ajax({
-            data: {'id':$(this).attr("id")},
-            url: '{% url "get_participants_emails" %}?type=public',
-            type: 'GET',
-            success: function (data){
-                navigator.clipboard.writeText(data['string']);
-            }
-        });
     });
 </script>
 {% endblock %}
