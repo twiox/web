@@ -1586,6 +1586,14 @@ footer{
             background-color: $secondary;
         }
     }
+    // something already done, shown as a green button that can't be pressed (e.g. the consent form is there)
+    &--done, &--done:hover, &--done:disabled{
+        border-color: #6ab04c;
+        background-color: #6ab04c;
+        color: white;
+        cursor: default;
+        opacity: 1;
+    }
 }
 .archive_month{
     margin-bottom: $padding_small;
@@ -2702,12 +2710,14 @@ footer{
     }
     td.tester_table__notes{
         white-space: normal;  // .member_table td keeps everything on one line
-        min-width: 120px;
-        max-width: 150px;
+        min-width: 110px;
+        max-width: 140px;
     }
     td.tester_table__contact{
         white-space: normal;
-        min-width: 90px;
+        min-width: 170px;
+        max-width: 230px;
+        overflow-wrap: anywhere;  // long e-mail addresses
     }
     &__sub{
         display: block;
@@ -2937,16 +2947,21 @@ label.mdc-text-field--filled.mdc-text-field--disabled{
     &__warn, &__warn i{
         color: #c9a227;
     }
-    // the date headers above the centred ticks
+    // the date headers above the centred ticks; the training time's name may wrap, so the columns stay narrow
     &__cell, &__date{
         text-align: center;
     }
-    // outcome dropdown and "Antrag hochladen" side by side; the column only as wide as that, the dates take the rest
-    &__outcome{
+    // only the date, rotated, so the columns stay narrow; the training time is in the tooltip
+    th.trial_attendance__date{
+        width: 2.4rem;
+        padding: 6px 2px;
+        vertical-align: bottom;
+    }
+    // "Antrag" and the outcome dropdown side by side; the dropdown as wide as the longest outcome
+    td.trial_attendance__outcome{
         width: 1%;
-        white-space: nowrap;
-        .table_action{
-            margin-left: 6px;
+        .tester_outcome{
+            max-width: none;
         }
     }
     &__entry{
@@ -2962,6 +2977,87 @@ label.mdc-text-field--filled.mdc-text-field--disabled{
     }
     .fa-times{
         color: #e06666;
+    }
+}
+/* Trial group page: one table in sections – actions | person | attendance | result – 2px apart */
+.trial_table{
+    th, td{
+        padding-left: 6px;
+        padding-right: 6px;
+    }
+    // the gap between the sections: the page background as a line before each section's first column
+    .trial_table__start{
+        border-left: 2px solid $secondary_bg;
+    }
+    &__actions{
+        width: 1%;
+    }
+    td.trial_table__person{
+        min-width: 230px;
+        white-space: normal;
+    }
+    // name and age on the left, the consent and contact buttons on the right
+    &__name{
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        small{
+            display: block;
+        }
+    }
+    &__buttons{
+        display: flex;
+        flex-shrink: 0;
+        gap: 4px;
+        .table_action{
+            padding: 4px 8px;
+        }
+    }
+    &__notes{
+        max-width: 340px;
+        margin: 4px 0 0 0;
+        color: grey;
+        font-size: $font_small;
+    }
+    // "Antrag" and the outcome dropdown side by side, the dropdowns aligned on the right
+    &__outcome{
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 6px;
+        // icon only, the same size as the consent and contact buttons
+        .table_action{
+            padding: 4px 8px;
+        }
+    }
+    // a date whose training was entered links to it: light blue instead of underlined (the line would stand sideways)
+    a.trial_table__date_link{
+        color: $primary_hover;
+        text-decoration: none;
+    }
+    &__rotated{
+        display: inline-block;
+        writing-mode: vertical-rl;
+        transform: rotate(180deg);  // read from bottom to top
+        white-space: nowrap;
+    }
+}
+// the contact details dialog of the trial group page
+.contact_details{
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px $padding_small;
+    dt{
+        color: grey;
+    }
+    dd{
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+    // e-mail and phone are links: without the global link padding, so they line up with the contact person
+    a{
+        padding: 0;
     }
 }
 .tester_table .fa-check{

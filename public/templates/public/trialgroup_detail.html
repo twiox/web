@@ -64,109 +64,88 @@
         </table>
     </div>
     {% else %}
-    <h3>Termine &amp; Anwesenheit</h3>
+    {# one row per participant, in sections (2px apart): actions | person | attendance per trial date | result #}
+    <h3>Teilnehmende &amp; Anwesenheit</h3>
     <p class="member_panel__hint">Aus den Trainingsstunden der Trainer*innen: <i class="fas fa-check"></i> war da, <i class="fas fa-times"></i> nicht da, – noch kein Eintrag für den Termin.</p>
     {% if not dates %}
     <p class="member_panel__hint">Noch keine Termine – über <a href="{% url 'trial_group_update' object.pk %}?von={{ von_next|urlencode }}">Bearbeiten</a> hinzufügen.</p>
     {% endif %}
-    {% if dates or rows %}
     <div class="member_table_wrapper tertiary_bg">
-        <table class="member_table member_table--static trial_attendance">
+        <table class="member_table member_table--static trial_attendance trial_table">
             <thead>
                 <tr>
-                    <th>Teilnehmende</th>
+                    <th aria-label="Aktionen"></th>
+                    <th class="trial_table__start">Name</th>
                     {% for trial_date in dates %}
-                    <th class="trial_attendance__date" title="{{ trial_date.session.title }}{% for trainer in trial_date.session.trainer.all %}{% if forloop.first %} · {% else %}, {% endif %}{{ trainer.user.first_name }}{% endfor %}">
-                        {# once a trainer entered the training: link to it #}
+                    {# only the date, rotated; the training time and its trainers in the tooltip #}
+                    <th class="trial_attendance__date{% if forloop.first %} trial_table__start{% endif %}{% if not trial_date.weekday_ok %} trial_attendance__warn{% endif %}"
+                        title="{{ trial_date.session.format_start_time }} {{ trial_date.session.title }}{% for trainer in trial_date.session.trainer.all %}{% if forloop.first %} · {% else %}, {% endif %}{{ trainer.user.first_name }}{% endfor %}{% if not trial_date.weekday_ok %} – Achtung: das Datum ist kein {{ trial_date.session.weekday }}{% endif %}">
+                        <span class="trial_table__rotated">
                         {% if trial_date.entry_pk %}
-                        <a class="trial_attendance__entry" href="{% url 'trainingsession_detail' trial_date.entry_pk %}?von={{ von_next|urlencode }}" title="Zur Trainingsstunde">{{ trial_date.date|date:"D d.m." }} <i class="fas fa-external-link-alt"></i></a><br>
+                        {# once a trainer entered the training: link to it #}
+                        <a class="trial_attendance__entry trial_table__date_link" href="{% url 'trainingsession_detail' trial_date.entry_pk %}?von={{ von_next|urlencode }}">{{ trial_date.date|date:"D d.m." }}</a>
                         {% else %}
-                        {{ trial_date.date|date:"D d.m." }}<br>
+                        {{ trial_date.date|date:"D d.m." }}
                         {% endif %}
-                        <small>{{ trial_date.session.format_start_time }} {{ trial_date.session.title }}</small>
-                        {% if not trial_date.weekday_ok %}<br><small class="trial_attendance__warn" title="Das Datum ist kein {{ trial_date.session.weekday }}"><i class="fas fa-exclamation-triangle"></i> anderer Wochentag</small>{% endif %}
+                        {% if not trial_date.weekday_ok %}<i class="fas fa-exclamation-triangle"></i>{% endif %}
+                        </span>
                     </th>
                     {% endfor %}
-                    <th>Ergebnis</th>
-                </tr>
-            </thead>
-            <tbody>
-            {% for tester, statuses in rows %}
-                <tr>
-                    <td>{{ tester.last_name }}, {{ tester.first_name }}</td>
-                    {% for status in statuses %}
-                    <td class="trial_attendance__cell">
-                        {% if status is None %}<span class="member_panel__hint">–</span>{% elif status %}<i class="fas fa-check" title="war da"></i>{% else %}<i class="fas fa-times" title="nicht da"></i>{% endif %}
-                    </td>
-                    {% endfor %}
-                    <td class="trial_attendance__outcome">
-                        <select class="tester_group tester_outcome" data-url="{% url 'tester_outcome' tester.pk %}" aria-label="Ergebnis" autocomplete="off">
-                            {% for value, label in outcomes %}<option value="{{ value }}" {% if value == tester.outcome %}selected{% endif %}>{{ label }}</option>{% endfor %}
-                        </select>
-                        {% if tester.outcome != "member" and tester.outcome != "declined" %}
-                        <button type="button" class="table_action table_action--primary" data-application="{% url 'tester_application' tester.pk %}"
-                                data-name="{{ tester.first_name }} {{ tester.last_name }}"><i class="fas fa-camera"></i> Antrag hochladen</button>
-                        {% endif %}
-                    </td>
-                </tr>
-            {% empty %}
-                <tr><td colspan="{{ dates|length|add:2 }}">Noch niemand in der Gruppe.</td></tr>
-            {% endfor %}
-            </tbody>
-        </table>
-    </div>
-    {% endif %}
-
-    <h3>Teilnehmende</h3>
-    <div class="member_table_wrapper tertiary_bg">
-        <table class="member_table member_table--static tester_table">
-            <thead>
-                <tr>
-                    <th>Name</th>
-                    <th>Alter</th>
-                    <th>Kontaktperson</th>
-                    <th>E-Mail</th>
-                    <th>Telefon</th>
-                    <th>Vorstandsnotizen</th>
-                    <th title="Einverständniserklärung (nur Minderjährige)">Einv.</th>
-                    <th></th>
+                    <th class="trial_table__start">Ergebnis</th>
                 </tr>
             </thead>
             <tbody id="group_rows">
             {% for tester, statuses in rows %}
                 <tr>
-                    <td>{{ tester.last_name }}, {{ tester.first_name }}</td>
-                    <td title="{{ tester.birthday|date:'d.m.Y' }}">{{ tester.age|default_if_none:"–" }}</td>
-                    <td>{{ tester.contact_person|default:"–" }}</td>
-                    <td class="tester_table__email" title="{{ tester.email }}"><a href="mailto:{{ tester.email }}">{{ tester.email }}</a></td>
-                    <td>{% if tester.telnr %}<a href="tel:{{ tester.telnr }}">{{ tester.telnr }}</a>{% else %}–{% endif %}</td>
-                    <td class="tester_table__notes">{{ tester.board_notes|default:"–"|linebreaksbr }}</td>
-                    <td class="tester_table__consent">
-                        {% if tester.age is None or tester.age < 18 %}
-                        {% if is_board %}
-                        <input type="checkbox" class="tester_consent" {% if tester.has_consent %}checked{% endif %}
-                               data-url="{% url 'tester_consent' tester.pk %}" aria-label="Einverständniserklärung liegt vor">
-                        {% elif tester.has_consent %}
-                        <i class="fas fa-check" title="Einverständniserklärung liegt vor"></i>
-                        {% else %}
-                        {# trainers: photo of the form (or without), emailed to the board #}
-                        <button type="button" class="table_action table_action--primary" data-consent-upload="{% url 'tester_consent_upload' tester.pk %}"
-                                data-name="{{ tester.first_name }} {{ tester.last_name }}"><i class="fas fa-file-signature"></i> Hochladen</button>
-                        {% endif %}
-                        {% endif %}
-                    </td>
-                    <td class="table_actions">
+                    {# removing only puts the person back on the waiting list; deleting is not offered here #}
+                    <td class="trial_table__actions">
                         <a href="{% url 'tester_update' tester.pk %}?von={{ von_next|urlencode }}" title="Bearbeiten"><i class="fas fa-pen-square"></i></a>
                         <button type="button" class="icon_button" data-remove="{% url 'tester_set_group' tester.pk %}" data-name="{{ tester }}" title="Aus der Gruppe nehmen (wieder wartend)"><i class="fas fa-user-minus"></i></button>
-                        <form method="POST" action="{% url 'tester_delete' tester.pk %}?von={{ von|urlencode }}" class="tester_delete" data-name="{{ tester }}">
-                            {% csrf_token %}
-                            <input type="hidden" name="from_group">
-                            <button type="submit" class="icon_button" title="Löschen"><i class="far fa-minus-square"></i></button>
-                        </form>
+                    </td>
+                    <td class="trial_table__start trial_table__person">
+                        <div class="trial_table__name">
+                            <span>{{ tester.last_name }}, {{ tester.first_name }}
+                                <small title="{{ tester.birthday|date:'d.m.Y' }}">{% if tester.age is not None %}{{ tester.age }} J.{% else %}Alter unbekannt{% endif %}</small></span>
+                            <span class="trial_table__buttons">
+                                {% if tester.age is None or tester.age < 18 %}
+                                {% if tester.has_consent %}
+                                <button type="button" class="table_action table_action--done" disabled title="Einverständniserklärung liegt vor" aria-label="Einverständniserklärung liegt vor"><i class="fas fa-file-signature"></i></button>
+                                {% else %}
+                                {# photo of the form (or without), emailed to the board #}
+                                <button type="button" class="table_action table_action--primary" data-consent-upload="{% url 'tester_consent_upload' tester.pk %}"
+                                        data-name="{{ tester.first_name }} {{ tester.last_name }}" title="Einverständniserklärung hochladen" aria-label="Einverständniserklärung hochladen"><i class="fas fa-file-signature"></i></button>
+                                {% endif %}
+                                {% endif %}
+                                <button type="button" class="table_action" data-contact data-name="{{ tester.first_name }} {{ tester.last_name }}" data-email="{{ tester.email }}"
+                                        data-phone="{{ tester.telnr|default:'' }}" data-person="{{ tester.contact_person }}" title="Kontaktdaten" aria-label="Kontaktdaten"><i class="far fa-address-card"></i></button>
+                            </span>
+                        </div>
+                        {% if tester.board_notes %}<p class="trial_table__notes" title="Vorstandsnotizen">{{ tester.board_notes|linebreaksbr }}</p>{% endif %}
+                    </td>
+                    {% for status in statuses %}
+                    <td class="trial_attendance__cell{% if forloop.first %} trial_table__start{% endif %}">
+                        {% if status is None %}<span class="member_panel__hint">–</span>{% elif status %}<i class="fas fa-check" title="war da"></i>{% else %}<i class="fas fa-times" title="nicht da"></i>{% endif %}
+                    </td>
+                    {% endfor %}
+                    <td class="trial_table__start trial_attendance__outcome">
+                        <div class="trial_table__outcome">
+                        <select class="tester_group tester_outcome" data-url="{% url 'tester_outcome' tester.pk %}" aria-label="Ergebnis" autocomplete="off">
+                            {% for value, label in outcomes %}<option value="{{ value }}" {% if value == tester.outcome %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                        </select>
+                        {# open: upload; handed in or member: green, done; not member: hidden, but keeps its place so the dropdowns line up #}
+                        {% if tester.outcome == "applied" or tester.outcome == "member" %}
+                        <button type="button" class="table_action table_action--done" data-application="{% url 'tester_application' tester.pk %}"
+                                data-name="{{ tester.first_name }} {{ tester.last_name }}" title="Antrag liegt vor" aria-label="Antrag liegt vor" disabled><i class="fas fa-camera"></i></button>
+                        {% else %}
+                        <button type="button" class="table_action table_action--primary" data-application="{% url 'tester_application' tester.pk %}"
+                                data-name="{{ tester.first_name }} {{ tester.last_name }}" title="Mitgliedsantrag hochladen" aria-label="Mitgliedsantrag hochladen"
+                                {% if tester.outcome == "declined" %}style="visibility: hidden"{% endif %}><i class="fas fa-camera"></i></button>
+                        {% endif %}
+                        </div>
                     </td>
                 </tr>
             {% empty %}
-                <tr><td colspan="8">Noch niemand in der Gruppe.</td></tr>
+                <tr><td colspan="{{ dates|length|add:3 }}">Noch niemand in der Gruppe.</td></tr>
             {% endfor %}
             </tbody>
         </table>
@@ -185,11 +164,28 @@
     </form>
     {% endif %}
 
-    {# trainers: the consent form was handed in – photo of it (emailed to the board) or without #}
+    {# contact details of one participant, from the button in their row #}
+    <dialog class="confirm_dialog confirm_dialog--info" id="contact_dialog">
+        <h3><i class="far fa-address-card"></i> <span id="contact_name"></span></h3>
+        <dl class="contact_details">
+            <dt>Kontaktperson</dt><dd id="contact_person"></dd>
+            <dt>E-Mail</dt><dd id="contact_email"></dd>
+            <dt>Telefon</dt><dd id="contact_phone"></dd>
+        </dl>
+        <div class="confirm_dialog__actions">
+            <button type="button" class="table_action" data-close>Schließen</button>
+        </div>
+    </dialog>
+
+    {# the consent form was handed in – photo of it (emailed to the board) or without #}
     <dialog class="confirm_dialog confirm_dialog--info" id="consent_dialog">
         <h3><i class="fas fa-file-signature"></i> Einverständniserklärung <span id="consent_name"></span></h3>
         <p>Mach ein Foto der unterschriebenen Erklärung – es geht per E-Mail an den Vorstand und wird hier nicht gespeichert.</p>
+        {% if is_board %}
+        <p class="member_panel__hint">Ohne Foto wird nur vermerkt, dass die Erklärung vorliegt – es geht keine E-Mail raus.</p>
+        {% else %}
         <p class="member_panel__hint">Ohne Foto wird der Vorstand nur informiert; gib das Papier dann so bald wie möglich beim Vorstand ab.</p>
+        {% endif %}
         <p class="form_error" id="consent_error" hidden></p>
         <p class="member_panel__hint" id="consent_status" hidden><i class="fas fa-spinner fa-spin"></i> Wird gesendet …</p>
         <div class="confirm_dialog__actions" id="consent_actions">
@@ -389,19 +385,36 @@
         body.append('outcome', select.value);
         const response = await fetch(select.dataset.url, { method: 'POST', body });
         // the archive button depends on everyone's outcome
-        if (response.ok && document.querySelector('.trial_group_archive')) return window.location.reload();
+        if (response.ok && document.querySelector('[data-archive]')) return window.location.reload();
+        // the "Antrag" button follows the outcome, as the page would show it (see the template)
+        const button = select.parentElement.querySelector('[data-application]');
+        if (response.ok && button) {
+            const done = ['applied', 'member'].includes(select.value);
+            button.disabled = done;
+            button.classList.toggle('table_action--done', done);
+            button.classList.toggle('table_action--primary', !done);
+            button.title = done ? 'Antrag liegt vor' : 'Mitgliedsantrag hochladen';
+            button.setAttribute('aria-label', button.title);
+            button.style.visibility = select.value === 'declined' ? 'hidden' : '';
+        }
         showMessage(response.ok ? 'Gespeichert' : 'Konnte nicht gespeichert werden');
     });
-    document.getElementById('group_rows').addEventListener('change', async event => {
-        const box = event.target.closest('.tester_consent');
-        if (!box) return;
-        const body = new FormData();
-        body.append('csrfmiddlewaretoken', csrf);
-        body.append('value', box.checked);
-        const response = await fetch(box.dataset.url, { method: 'POST', body });
-        if (!response.ok) box.checked = !box.checked;
-        showMessage(response.ok ? 'Gespeichert' : 'Konnte nicht gespeichert werden');
-    });
+    // contact details in a dialog: e-mail and phone as links, "–" when missing
+    const contactDialog = document.getElementById('contact_dialog');
+    const fill = (id, value, href) => {
+        const target = document.getElementById(id);
+        target.replaceChildren();
+        if (!value) return target.textContent = '–';
+        const node = href ? Object.assign(document.createElement('a'), { href: href + value, textContent: value }) : document.createTextNode(value);
+        target.append(node);
+    };
+    document.querySelectorAll('[data-contact]').forEach(button => button.addEventListener('click', () => {
+        document.getElementById('contact_name').textContent = button.dataset.name;
+        fill('contact_email', button.dataset.email, 'mailto:');
+        fill('contact_phone', button.dataset.phone, 'tel:');
+        fill('contact_person', button.dataset.person);
+        contactDialog.showModal();
+    }));
     document.getElementById('group_rows').addEventListener('click', event => {
         const button = event.target.closest('[data-remove]');
         if (button && confirm(`${button.dataset.name} aus der Gruppe nehmen? Die Person wartet dann wieder.`)) setGroup(button.dataset.remove, '');

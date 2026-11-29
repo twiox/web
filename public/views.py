@@ -286,7 +286,8 @@ def tester_consent_upload(request, pk):
     """Group page, for trainers: the parents handed in the consent form – with a photo of it, or without.
 
     The board gets an email (the photo as PDF, built in memory, never stored). The box is ticked also if
-    the email fails; the trainer then hands in the paper. Errors with the photo come back as {"error": ...}.
+    the email fails; the trainer then hands in the paper. A chairman confirming without a photo only ticks
+    the box: the form usually reached the board by email already. Errors with the photo come back as {"error": ...}.
     """
     tester = get_object_or_404(current_testers().select_related("trial_group"), pk=pk)
     photo = request.FILES.get("photo")
@@ -294,6 +295,9 @@ def tester_consent_upload(request, pk):
         return JsonResponse({"error": "Das ist kein Foto – bitte ein Foto der Erklärung aufnehmen oder ohne Foto bestätigen."}, status=400)
     tester.has_consent = True
     tester.save(update_fields=["has_consent"])
+    if not photo and is_board(request.user):
+        messages.success(request, f"Einverständniserklärung von {tester} als vorliegend markiert.")
+        return JsonResponse({"success": True})
 
     trainer = f"{request.user.first_name} {request.user.last_name}".strip() or request.user.username
     body = (
