@@ -49,16 +49,20 @@ def index(request):
 
 
 def member_number(user):
-    """Numeric member number for sorting, 0 if missing or not a number."""
+    """Sort key for member numbers: missing ones and others like "T1" on top (alphabetically, letter
+    case ignored), then numbers by value."""
     try:
-        return int(user.profile.member_num)
-    except (ValueError, Profile.DoesNotExist):
-        return 0
+        number = user.profile.member_num.strip()
+    except Profile.DoesNotExist:
+        number = ""
+    if number.isdecimal():
+        return (1, int(number), "")
+    return (0, 0, number.lower())
 
 
 def new_member_initial():
     """Suggests the next member number and Mandatsreferenz (<number>-<yy>-<counter>)."""
-    numbers = [int(n) for n in Profile.objects.values_list("member_num", flat=True) if n.isdigit()]
+    numbers = [int(n) for n in Profile.objects.values_list("member_num", flat=True) if n.strip().isdecimal()]
     member_num = max(numbers, default=0) + 1
     last_ref = (
         Profile.objects.exclude(mandatsref__isnull=True).exclude(mandatsref="")

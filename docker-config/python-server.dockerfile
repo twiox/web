@@ -23,6 +23,7 @@ COPY public public
 COPY static static
 COPY trainer trainer
 COPY twio_web twio_web
+RUN uv run manage.py collectstatic --noinput
 RUN uv run manage.py compress --force
 COPY docker-config/start-server.sh ./start.sh
 

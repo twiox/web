@@ -105,10 +105,9 @@ class ProfileForm(MdcFormMixin, forms.ModelForm):
         return cleaned_data
 
     def clean_member_num(self):
+        # not only digits: e.g. "T1"; "t1" and "T1" are the same number
         member_num = self.cleaned_data["member_num"].strip()
-        if not member_num.isdigit():
-            raise forms.ValidationError("Die Mitgliedsnummer darf nur Ziffern enthalten.")
-        taken = Profile.objects.filter(member_num=member_num).exclude(pk=self.instance.pk)
+        taken = Profile.objects.filter(member_num__iexact=member_num).exclude(pk=self.instance.pk)
         if taken.exists():
             raise forms.ValidationError("Diese Mitgliedsnummer ist bereits vergeben.")
         return member_num
