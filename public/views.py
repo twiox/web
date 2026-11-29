@@ -1,3 +1,4 @@
+from .club_stats import club_stats
 from collections import Counter
 
 from django.shortcuts import render, get_object_or_404, redirect
@@ -67,7 +68,7 @@ def interested_index(request):
     return render(
         request,
         "public/interested_index.html",
-        {"form": form, "chairmen": chairmen, "public_events": public_events},
+        {"form": form, "chairmen": chairmen, "public_events": public_events, "stats": club_stats()},
     )
 
 
