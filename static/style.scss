@@ -3882,9 +3882,19 @@ label.mdc-text-field--filled.mdc-text-field--disabled{
     margin: $padding_big 0 0 0;
     text-align: center;
 }
-.club_summary{
-    max-width: 760px;
-    line-height: 1.6;
+// the three short texts below the main heading, as tiles on the stats grid
+.club_intro{
+    // the texts directly on the page background, no tiles
+    .club_stats__tile{
+        background-color: transparent;
+    }
+    p{
+        text-align: left;
+        line-height: 1.6;
+    }
+    .scroll_cue{
+        margin-top: $padding_small;  // right below its text
+    }
 }
 .club_stats{
     --slot-a: #338ced;

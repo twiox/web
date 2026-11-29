@@ -19,16 +19,31 @@
     {% block content %}
     <section id="The_Club">
         <h1 class="club_title">Twio X e.V - Parkour Leipzig</h1>
-        <p class="club_summary">
-            Bei uns trainieren Kinder, Jugendliche und Erwachsene Parkour – angeleitet von unseren Trainer*innen in der Halle
-            und draußen in der Stadt, oder frei in offenen Trainings. Dabei geht es uns nicht nur um Sprünge und Technik, sondern
-            auch um die Philosophie hinter dem Sport: Vertrauen in die eigenen Fähigkeiten, Rücksicht aufeinander und einen
-            respektvollen Umgang mit unserer Umgebung. Wir vernetzen uns mit anderen Parkourgruppen und werben bei der Stadt
-            für bessere Trainingsmöglichkeiten. Getragen wird der Verein von Ehrenamtlichen.
-        </p>
-
-        {# to the trial training and membership form further down #}
-        <a href="#participate" class="scroll_cue" id="scroll_cue" title="Zur Teilnahme" aria-label="Zur Teilnahme"><i class="fas fa-arrow-down"></i></a>
+        {# the club in three short texts, on the grid of the stats below (draft) #}
+        <div class="club_stats club_intro">
+            <div class="club_stats__tile">
+                <h4>Was ist Parkour?</h4>
+                <p>Parkour ist die Kunst der effizienten Fortbewegung. Beim Parkour lernt man Hindernisse auf dem Weg von A nach B so schnell 
+                    wie möglich zu überwinden. Bei uns trainieren Kinder, Jugendliche und Erwachsene,
+                    angeleitet oder frei, in der Halle und draußen in der Stadt. Dabei geht es nicht
+                    nur um Technik, sondern auch um Vertrauen in die eigenen Fähigkeiten, Rücksicht aufeinander und
+                    Respekt vor unserer Umgebung.</p>
+            </div>
+            <div class="club_stats__tile">
+                <h4>Ehrenamt</h4>
+                <p>Unser Verein ist rein ehrenamtlich strukturiert. Trainer*innen, Vorstand und alle Helfer*innen bringen ihre
+                    Freizeit ein, damit Training, Veranstaltungen und Inrastruktur stattfinden und erhalten bleiben. Gemeinsam
+                    vernetzen wir uns mit anderen Parkourgruppen und werben bei der Stadt für bessere
+                    Trainingsmöglichkeiten.</p>
+            </div>
+            <div class="club_stats__tile">
+                <h4>Mitmachen</h4>
+                <p>Lust, es selbst auszuprobieren? Melde dich für ein kostenloses Probetraining an – der Pfeil bringt
+                    dich direkt zum Anmeldeformular.</p>
+                {# to the trial training and membership form further down #}
+                <a href="#participate" class="scroll_cue" id="scroll_cue" title="Zur Teilnahme" aria-label="Zur Teilnahme"><i class="fas fa-arrow-down"></i></a>
+            </div>
+        </div>
         <script>
             // smooth, and below the sticky navigation instead of under it
             document.getElementById('scroll_cue').addEventListener('click', event => {
