@@ -1,4 +1,5 @@
-"""The board's dashboard on the event list: per year the events, the participants and the open payments.
+"""The board's dashboard on the event list: per year (the last ten) the events and the participants, and
+the open payments (the years with open ones, however old).
 
 Participants are the registrations that weren't cancelled (storno). "Personen" counts everyone once
 per year (and once in the total row); registrations of deleted accounts (user is NULL) can't be told
@@ -12,6 +13,8 @@ from collections import defaultdict
 from decimal import Decimal
 
 from .models import Event, MemberParticipant
+
+SHOWN_YEARS = 10
 
 
 def new_row():
@@ -48,11 +51,21 @@ def event_dashboard():
 
     # newest year first, events without a date on top (as in the list below)
     years = [{"year": year, **row} for year, row in sorted(rows.items(), key=lambda item: item[0] or 9999, reverse=True)]
-    total = new_row()
-    for row in years:
-        for key in ("events", "registrations", "open_count", "open_amount"):
-            total[key] += row[key]
-        total["people"] |= row["people"]
-    for row in years + [total]:
+    # the participation table: the last ten years (and the events without a date); open payments: all years
+    shown = [row for row in years if row["year"] is None] + [row for row in years if row["year"] is not None][:SHOWN_YEARS]
+    total, total_shown = new_row(), new_row()
+    for target, source in ((total, years), (total_shown, shown)):
+        for row in source:
+            for key in ("events", "registrations", "open_count", "open_amount"):
+                target[key] += row[key]
+            target["people"] |= row["people"]
+    for row in years + [total, total_shown]:
         row["people"] = len(row["people"])
-    return {"dashboard_years": years, "dashboard_total": total}
+        row["per_event"] = round(row["registrations"] / row["events"], 1) if row["events"] else 0
+    return {
+        "dashboard_years": shown,
+        "dashboard_total": total_shown,
+        # only the years in which something is still open
+        "dashboard_open": [row for row in years if row["open_count"]],
+        "dashboard_open_total": total,
+    }

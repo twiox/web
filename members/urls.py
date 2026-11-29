@@ -13,7 +13,6 @@ urlpatterns = [
     path("veranstaltungen/<int:pk>/orga/email/", views.event_email, name="event_email"),
     path("veranstaltungen/<int:pk>/orga/checkin/", views.EventCheckinView.as_view(), name="event_checkin"),
     path("veranstaltungen/<int:pk>/orga/hinzufuegen/", views.event_add_participant, name="event_add_participant"),
-    path("veranstaltungen/<int:pk>/orga/teilnehmende.csv", views.event_participants_csv, name="event_participants_csv"),
     path("veranstaltungen/<int:pk>/verantwortlich/", views.event_responsible_toggle, name="event_responsible_toggle"),
     path("veranstaltungen/<int:pk>/stornieren/", views.EventUnParticipateView.as_view(),name="event_unparticipate"),
     path("veranstaltungen/teilnahme/<int:pk>/", views.event_participant_action, name="event_participant_action"),

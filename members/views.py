@@ -1,11 +1,10 @@
-import csv
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django import forms
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Count, Q
-from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
+from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.views.generic import (
     ListView,
     DetailView,
@@ -49,7 +48,6 @@ from .forms import (
 from django.conf import settings
 from django.contrib import messages
 from datetime import datetime, timedelta
-from django.utils.text import slugify
 import markdown
 
 # Create your views here.
@@ -556,33 +554,6 @@ def event_participant_action(request, pk):
     else:
         return JsonResponse({"success": False}, status=400)
     return JsonResponse({"success": True})
-
-
-@login_required
-def event_participants_csv(request, pk):
-    """Participant list as CSV (semicolons, so Excel opens it directly)."""
-    if not is_privileged(request.user):
-        raise PermissionDenied
-    event = get_object_or_404(Event, pk=pk)
-    response = HttpResponse(content_type="text/csv; charset=utf-8")
-    response["Content-Disposition"] = f'attachment; filename="teilnehmende-{slugify(event.title)}.csv"'
-    response.write("\ufeff")  # BOM: Excel recognises the umlauts
-    writer = csv.writer(response, delimiter=";")
-    writer.writerow(["Nr.", "Nachname", "Vorname", "Geburtsdatum", "Alter", "E-Mail", "Telefon",
-                     "Ansprechpartner*in", "Notfallnummer", "Bezahlt", "Deutschlandticket", "Storniert", "Verantwortlich", "Eingecheckt", "Notizen"])
-    participants = MemberParticipant.objects.filter(event=event).select_related("user__profile").order_by(
-        "storno", "-responsible", "user__last_name", "user__first_name")
-    for p in participants:
-        user, profile = p.user, getattr(p.user, "profile", None)
-        writer.writerow([
-            getattr(profile, "member_num", ""), user.last_name, user.first_name,
-            profile.birthday.strftime("%d.%m.%Y") if profile and profile.birthday else "", getattr(profile, "age", "") or "",
-            user.email, getattr(profile, "telephone", "") or "", getattr(profile, "parent", "") or "",
-            getattr(profile, "parent_telnr", "") or "",
-            "ja" if p.payed else "nein", "ja" if p.has_ticket else "nein", "ja" if p.storno else "nein",
-            "ja" if p.responsible else "nein", "ja" if p.checked_in else "nein", p.notes or "",
-        ])
-    return response
 
 
 @login_required

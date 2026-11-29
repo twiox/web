@@ -17,44 +17,78 @@
         {% endif %}
     </div>
 
-    {# per year: events, participants, open payments; data from members/event_dashboard.py #}
+    {# per year: participation on the left, open payments on the right; data from members/event_dashboard.py #}
     {% if dashboard_years %}
     <section class="board_dash board_dash--events">
-        <div class="session_card member_table_wrapper">
-            <table class="board_dash__table">
-                <thead>
-                    <tr>
-                        <th>Jahr</th>
-                        <th class="board_dash__amount">Veranstaltungen</th>
-                        <th class="board_dash__amount" title="jede Person einmal pro Jahr">Teilnehmende (Personen)</th>
-                        <th class="board_dash__amount" title="alle Anmeldungen ohne Stornos">Teilnahmen gesamt</th>
-                        <th class="board_dash__amount" title="nicht als bezahlt markiert, bei Veranstaltungen mit Kosten">Offene Zahlungen</th>
-                        <th class="board_dash__amount">Offener Betrag</th>
-                    </tr>
-                </thead>
-                <tbody>
-                {% for row in dashboard_years %}
-                    <tr>
-                        <td>{{ row.year|default:"Ohne Datum" }}</td>
-                        <td class="board_dash__amount">{{ row.events }}</td>
-                        <td class="board_dash__amount">{{ row.people }}</td>
-                        <td class="board_dash__amount">{{ row.registrations }}</td>
-                        <td class="board_dash__amount">{{ row.open_count }}</td>
-                        <td class="board_dash__amount">{% if row.open_amount %}{{ row.open_amount|floatformat:"-2" }} €{% else %}–{% endif %}</td>
-                    </tr>
-                {% endfor %}
-                {% if dashboard_years|length > 1 %}
-                    <tr class="board_dash__total">
-                        <td>Gesamt</td>
-                        <td class="board_dash__amount">{{ dashboard_total.events }}</td>
-                        <td class="board_dash__amount">{{ dashboard_total.people }}</td>
-                        <td class="board_dash__amount">{{ dashboard_total.registrations }}</td>
-                        <td class="board_dash__amount">{{ dashboard_total.open_count }}</td>
-                        <td class="board_dash__amount">{% if dashboard_total.open_amount %}{{ dashboard_total.open_amount|floatformat:"-2" }} €{% else %}–{% endif %}</td>
-                    </tr>
+        <div class="board_dash__grid">
+            <div class="session_card">
+                <h4>Teilnahme <small class="member_panel__hint">die letzten 10 Jahre</small></h4>
+                <table class="board_dash__table">
+                    <thead>
+                        <tr>
+                            <th>Jahr</th>
+                            <th class="board_dash__amount">Veranstaltungen</th>
+                            <th class="board_dash__amount" title="jede Person einmal pro Jahr">Personen</th>
+                            <th class="board_dash__amount" title="alle Anmeldungen ohne Stornos">Teilnahmen</th>
+                            <th class="board_dash__amount">pro Veranstaltung</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for row in dashboard_years %}
+                        <tr>
+                            <td>{{ row.year|default:"Ohne Datum" }}</td>
+                            <td class="board_dash__amount">{{ row.events }}</td>
+                            <td class="board_dash__amount">{{ row.people }}</td>
+                            <td class="board_dash__amount">{{ row.registrations }}</td>
+                            <td class="board_dash__amount">{{ row.per_event|floatformat:"-1" }}</td>
+                        </tr>
+                    {% endfor %}
+                    {% if dashboard_years|length > 1 %}
+                        <tr class="board_dash__total">
+                            <td>Gesamt</td>
+                            <td class="board_dash__amount">{{ dashboard_total.events }}</td>
+                            <td class="board_dash__amount">{{ dashboard_total.people }}</td>
+                            <td class="board_dash__amount">{{ dashboard_total.registrations }}</td>
+                            <td class="board_dash__amount">{{ dashboard_total.per_event|floatformat:"-1" }}</td>
+                        </tr>
+                    {% endif %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="session_card">
+                <h4>Offene Zahlungen</h4>
+                <p class="member_panel__hint">Nicht als bezahlt markiert, bei Veranstaltungen mit Kosten.</p>
+                {% if dashboard_open %}
+                <table class="board_dash__table">
+                    <thead>
+                        <tr>
+                            <th>Jahr</th>
+                            <th class="board_dash__amount">Offene Zahlungen</th>
+                            <th class="board_dash__amount">Offener Betrag</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for row in dashboard_open %}
+                        <tr>
+                            <td>{{ row.year|default:"Ohne Datum" }}</td>
+                            <td class="board_dash__amount">{{ row.open_count }}</td>
+                            <td class="board_dash__amount">{{ row.open_amount|floatformat:"-2" }} €</td>
+                        </tr>
+                    {% endfor %}
+                    {% if dashboard_open|length > 1 %}
+                        <tr class="board_dash__total">
+                            <td>Gesamt</td>
+                            <td class="board_dash__amount">{{ dashboard_open_total.open_count }}</td>
+                            <td class="board_dash__amount">{{ dashboard_open_total.open_amount|floatformat:"-2" }} €</td>
+                        </tr>
+                    {% endif %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p>Keine offenen Zahlungen.</p>
                 {% endif %}
-                </tbody>
-            </table>
+            </div>
         </div>
     </section>
     {% endif %}
@@ -89,7 +123,7 @@
                         <td>{% if event.costs %}{{ event.costs|floatformat:"-2" }} €{% else %}kostenlos{% endif %}</td>
                         <td>
                             <a href="{% url 'event_participants' event.pk %}" title="Orga: Teilnehmende und Zahlungen">
-                                {{ event.registered }}{% if event.registered %} <small>({{ event.payed }} bezahlt)</small>{% endif %}
+                                {{ event.registered }}{% if event.registered and event.costs %} <small class="event_table__payed{% if event.payed >= event.registered %} event_table__payed--done{% else %} event_table__payed--open{% endif %}">({{ event.payed }} bezahlt)</small>{% endif %}
                             </a>
                         </td>
                         <td class="event_table__status">

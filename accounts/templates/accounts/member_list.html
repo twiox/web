@@ -12,7 +12,7 @@
 <section class="member_page">
     <div class="member_toolbar">
         <h1>Mitgliederliste</h1>
-        <input class="searchbar" id="member_search" type="search" placeholder="Suche nach Name, Nummer, E-Mail …">
+        <input class="searchbar" id="member_search" type="search" placeholder="Suche in allen Feldern, z. B. Name, Adresse, Notizen …">
         {% if is_board %}
             <a href="{% url 'register' %}" class="table_action table_action--primary"><i class="far fa-plus-square"></i> Neues Mitglied</a>
         {% endif %}
@@ -37,9 +37,10 @@
                 </thead>
                 <tbody id="member_rows">
                 {% for member in object_list %}
-                    <tr data-pk="{{ member.pk }}" data-url="{% url 'get_member_detail_form' member.pk %}" tabindex="0">
+                    <tr data-pk="{{ member.pk }}" data-search="{{ member.search_text }}"data-url="{% url 'get_member_detail_form' member.pk %}" tabindex="0">
                         <td>{{ member.profile.member_num }}</td>
-                        <td>{% if member.last_name %}{{ member.last_name }}, {{ member.first_name }}{% else %}{{ member.username }}{% endif %}</td>
+                        <td>{% if member.last_name %}{{ member.last_name }}, {{ member.first_name }}{% else %}{{ member.username }}{% endif %}
+</td>
                         <td class="status_cell status_cell--{{ member.profile.status|slugify }}{% if member.profile.membership_end %} status_cell--kundigung{% endif %}">
                             {{ member.profile.status|cut:"es Mitglied" }}
                         </td>
@@ -78,11 +79,13 @@
         snackbar.open();
     }
 
+    // every word has to be found somewhere: in a column or in a field of the detail form (data-search)
     function filterRows() {
-        const value = search.value.trim().toLowerCase();
+        const words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
         let visible = 0;
         rows.querySelectorAll('tr[data-pk]').forEach(row => {
-            const match = row.textContent.toLowerCase().includes(value);
+            const text = (row.textContent + ' ' + (row.dataset.search || '')).toLowerCase();
+            const match = words.every(word => text.includes(word));
             row.hidden = !match;
             if (match) visible++;
         });

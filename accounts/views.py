@@ -177,13 +177,48 @@ class MemberListView(LoginRequiredMixin, BoardRequiredMixin, ListView):
     def get_queryset(self):
         users = sorted(User.objects.select_related("profile"), key=member_number)
         today = datetime.date.today()
+        additional = {}
+        for user_id, title, email in AdditionalEmail.objects.values_list("user", "title", "email"):
+            additional.setdefault(user_id, []).append(f"{title}: {email}" if title else email)
+        chairmen = set(Chairman.objects.filter(active=True).values_list("user", flat=True))
+        trainers = set(Trainer.objects.filter(active=True).values_list("user", flat=True))
         for user in users:
             birthday = user.profile.birthday
             # the parent contact is only relevant for minors
             user.is_minor = bool(birthday) and (
                 today.year - birthday.year - ((today.month, today.day) < (birthday.month, birthday.day))
             ) < 18
+            user.search_text = search_text(user, additional.get(user.pk, []),
+                                           [role for role, ids in (("Vorstand", chairmen), ("Trainer*in", trainers)) if user.pk in ids])
         return users
+
+
+SEX_LABELS = {"m": "männlich", "w": "weiblich", "d": "divers"}
+
+
+def search_text(user, additional_emails, roles):
+    """What the search in the member list finds besides the table columns: the fields of the detail
+    form, as one text for the row (not shown, only searched)."""
+    profile = user.profile
+    date = lambda value: value.strftime("%d.%m.%Y") if value else ""
+    fields = [
+        ("Nutzername", user.username),
+        ("Adresse", profile.address),
+        ("Geschlecht", SEX_LABELS.get(profile.sex, profile.sex)),
+        # the table shows them only for minors
+        ("Ansprechpartner*in", "" if user.is_minor else profile.parent),
+        ("Notfallnummer", profile.parent_telnr),
+        ("Beginn der Mitgliedschaft", date(profile.membership_start)),  # the table shows only month/year
+        ("Zahlungsart", profile.get_zahlungsart_display()),
+        ("Mitgliedsbeitrag", f"{profile.beitrag} €" if profile.beitrag is not None else ""),
+        ("Mandatsreferenz", profile.mandatsref),
+        ("Trainernotizen", profile.notes_trainer),
+        # the table shows the first 40 characters
+        ("Vorstandsnotizen", profile.notes_chairman if len(profile.notes_chairman or "") > 40 else ""),
+        ("Zusatzmail", ", ".join(additional_emails)),
+        ("Rolle", ", ".join(roles)),
+    ]
+    return " ".join(str(value) for _, value in fields if value)
 
 
 class UserDeleteView(LoginRequiredMixin, BoardRequiredMixin, DeleteView):

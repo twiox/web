@@ -3123,6 +3123,13 @@ label.mdc-text-field--filled.mdc-text-field--disabled{
     small, &__status{
         color: grey;
     }
+    // the paid note: red while payments are open, green when everyone has paid
+    small.event_table__payed--open{
+        color: #e5534b;
+    }
+    small.event_table__payed--done{
+        color: #6ab04c;  // the green of the finished buttons
+    }
     td{
         white-space: nowrap;
     }
@@ -3141,6 +3148,9 @@ label.mdc-text-field--filled.mdc-text-field--disabled{
     }
     &__check{
         text-align: center;
+    }
+    td &__contact{
+        padding: 4px 8px;  // as on the trial group page
     }
     &__actions{
         white-space: nowrap;

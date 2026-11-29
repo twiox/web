@@ -27,7 +27,6 @@
         <input class="searchbar" id="participant_search" type="search" placeholder="Suche nach Name, E-Mail, Notiz …">
         <a class="table_action table_action--primary" href="{% url 'event_email' object.pk %}"><i class="far fa-envelope"></i> E-Mail an alle</a>
         <a class="table_action table_action--primary" href="{% url 'event_checkin' object.pk %}"><i class="fas fa-clipboard-check"></i> Check-in</a>
-        <a class="table_action table_action--primary" href="{% url 'event_participants_csv' object.pk %}"><i class="fas fa-file-csv"></i> CSV herunterladen</a>
     </div>
 
     <div class="member_table_wrapper tertiary_bg">
@@ -38,7 +37,6 @@
                     <th>Name</th>
                     <th>Alter</th>
                     <th>Kontakt</th>
-                    <th>Ansprechpartner*in</th>
                     <th>Bezahlt</th>
                     {% if object.ask_ticket %}<th>Ticket</th>{% endif %}
                     <th>Notizen</th>
@@ -48,7 +46,9 @@
             <tbody id="participant_rows">
             {% for participant in participants %}
                 {% with user=participant.user profile=participant.user.profile %}
-                <tr class="{% if participant.storno %}orga_table__storno{% endif %}">
+                {# the contact details are only in the dialog, but still found by the search #}
+                <tr class="{% if participant.storno %}orga_table__storno{% endif %}"
+                    data-search="{% if user %}{{ user.email }} {{ profile.telephone|default:'' }} {{ profile.parent|default:'' }} {{ profile.parent_telnr|default:'' }}{% endif %}">
                     <td class="orga_table__check">
                         {% if not participant.storno %}
                         <input class="field_update" type="checkbox" {% if participant.checked_in %}checked{% endif %}
@@ -56,19 +56,18 @@
                         {% endif %}
                     </td>
                     <td>
-                        {{ user.last_name }}, {{ user.first_name }}
+                        {# registrations stay when an account is deleted, without the person #}
+                        {% if user %}{{ user.last_name }}, {{ user.first_name }}{% else %}<span class="member_panel__hint">Gekündigtes Mitglied</span>{% endif %}
                         {% if participant.responsible and not participant.storno %}<span class="orga_table__badge orga_table__badge--responsible">verantwortlich</span>{% endif %}
                         {% if participant.storno %}<span class="orga_table__badge">storniert</span>{% endif %}
                     </td>
                     <td title="{{ profile.birthday|date:'d.m.Y' }}">{{ profile.age|default:"–" }}</td>
                     <td>
-                        <a href="mailto:{{ user.email }}" title="{{ user.email }}"><i class="far fa-envelope"></i></a>
-                        {% if profile.telephone %}<a href="tel:{{ profile.telephone }}" title="{{ profile.telephone }}"><i class="fas fa-phone"></i></a> {{ profile.telephone }}{% endif %}
-                    </td>
-                    <td>
-                        {% if profile.parent or profile.parent_telnr %}
-                            {{ profile.parent|default:"" }}
-                            {% if profile.parent_telnr %}<a href="tel:{{ profile.parent_telnr }}" title="Notfallnummer"><i class="fas fa-phone"></i></a> {{ profile.parent_telnr }}{% endif %}
+                        {% if user %}
+                        <button type="button" class="table_action orga_table__contact" data-contact data-name="{{ user.first_name }} {{ user.last_name }}"
+                                data-email="{{ user.email }}" data-phone="{{ profile.telephone|default:'' }}"
+                                data-person="{{ profile.parent|default:'' }}" data-emergency="{{ profile.parent_telnr|default:'' }}"
+                                title="Kontaktdaten" aria-label="Kontaktdaten"><i class="far fa-address-card"></i></button>
                         {% else %}–{% endif %}
                     </td>
                     <td class="orga_table__check">
@@ -85,7 +84,7 @@
                         <input class="field_update orga_table__notes" type="text" value="{{ participant.notes|default:'' }}"
                                data-participant="{{ participant.pk }}" data-field="notes" aria-label="Notizen" placeholder="Notiz …">
                     </td>
-                    <td class="orga_table__actions" data-url="{% url 'event_participant_action' participant.pk %}" data-name="{{ user.first_name }} {{ user.last_name }}">
+                    <td class="orga_table__actions" data-url="{% url 'event_participant_action' participant.pk %}" data-name="{% if user %}{{ user.first_name }} {{ user.last_name }}{% else %}Gekündigtes Mitglied{% endif %}">
                         {% if participant.storno %}
                         <button type="button" class="icon_button" data-action="restore" title="Wiederherstellen"><i class="fas fa-undo"></i></button>
                         {% else %}
@@ -96,12 +95,26 @@
                 </tr>
                 {% endwith %}
             {% empty %}
-                <tr><td colspan="9">Noch keine Anmeldungen.</td></tr>
+                <tr><td colspan="8">Noch keine Anmeldungen.</td></tr>
             {% endfor %}
             </tbody>
         </table>
         <p id="participant_no_results" class="padding_all_small" hidden>Keine Treffer.</p>
     </div>
+
+    {# contact details of one participant, from the button in their row (as on the trial group page) #}
+    <dialog class="confirm_dialog confirm_dialog--info" id="contact_dialog">
+        <h3><i class="far fa-address-card"></i> <span id="contact_name"></span></h3>
+        <dl class="contact_details">
+            <dt>Kontaktperson</dt><dd id="contact_person"></dd>
+            <dt>E-Mail</dt><dd id="contact_email"></dd>
+            <dt>Telefon</dt><dd id="contact_phone"></dd>
+            <dt>Notfallnummer</dt><dd id="contact_emergency"></dd>
+        </dl>
+        <div class="confirm_dialog__actions">
+            <button type="button" class="table_action" data-close>Schließen</button>
+        </div>
+    </dialog>
 
     {# members who can't register themselves; the name is matched to its member in the script below #}
     <form class="orga_add" method="POST" action="{% url 'event_add_participant' object.pk %}">
@@ -185,12 +198,32 @@
         const value = event.target.value.trim().toLowerCase();
         let visible = 0;
         rows.querySelectorAll('tr').forEach(row => {
-            const text = row.textContent + ' ' + (row.querySelector('.orga_table__notes')?.value || '');
+            const text = row.textContent + ' ' + (row.dataset.search || '') + ' ' + (row.querySelector('.orga_table__notes')?.value || '');
             row.hidden = !text.toLowerCase().includes(value);
             if (!row.hidden) visible++;
         });
         document.getElementById('participant_no_results').hidden = visible > 0;
     });
+
+    // contact details in a dialog: e-mail and phone as links, "–" when missing
+    const contactDialog = document.getElementById('contact_dialog');
+    const fill = (id, value, href) => {
+        const target = document.getElementById(id);
+        target.replaceChildren();
+        if (!value) return target.textContent = '–';
+        target.append(href ? Object.assign(document.createElement('a'), { href: href + value, textContent: value }) : value);
+    };
+    rows.addEventListener('click', event => {
+        const button = event.target.closest('[data-contact]');
+        if (!button) return;
+        document.getElementById('contact_name').textContent = button.dataset.name;
+        fill('contact_person', button.dataset.person);
+        fill('contact_email', button.dataset.email, 'mailto:');
+        fill('contact_phone', button.dataset.phone, 'tel:');
+        fill('contact_emergency', button.dataset.emergency, 'tel:');
+        contactDialog.showModal();
+    });
+    contactDialog.querySelector('[data-close]').addEventListener('click', () => contactDialog.close());
 
     // payed, ticket and notes are saved right away
     rows.addEventListener('change', async event => {
