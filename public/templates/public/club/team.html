@@ -1,27 +1,6 @@
 {# "Das Team" on the interested page: the trainers, then the board (team from the view, see team_cards) #}
 {# trial: a photo at the top of the panel (the former "Motivation" photo of the philosophy page) #}
-<div class="team_photo" id="team_photo"><img src="{{ STATIC_URL }}/static/media/interested_philosophy-03.jpg" alt=""></div>
-<script>
-    // parallax as on the old pages: the photo (taller than its strip) moves slower than the page,
-    // at most by the part that sticks out, so its edges never show
-    (function () {
-        const strip = document.getElementById('team_photo'), img = strip.querySelector('img');
-        let queued = false;
-        function update() {
-            queued = false;
-            const r = strip.getBoundingClientRect();
-            if (!r.height) return;  // panel closed
-            const spare = (img.offsetHeight - r.height) / 2;
-            const shift = (r.top + r.height / 2 - window.innerHeight / 2) * -0.15;
-            img.style.transform = `translateY(${Math.max(-spare, Math.min(spare, shift))}px)`;
-        }
-        const queue = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
-        window.addEventListener('scroll', queue, { passive: true });
-        window.addEventListener('resize', queue);
-        // also when the panel opens
-        new MutationObserver(queue).observe(document.getElementById('team'), { attributes: true, attributeFilter: ['hidden'] });
-    })();
-</script>
+<div class="panel_photo parallax"><img src="{{ STATIC_URL }}/static/media/interested_philosophy-03.jpg" alt=""></div>
 <div class="team_sections">
     <h4 class="team_heading">Trainer*innen</h4>
     {% include "public/club/team_grid.html" with people=team.trainers %}

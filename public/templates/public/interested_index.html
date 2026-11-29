@@ -46,7 +46,7 @@
         <h3 class="club_stats_title">Der Verein in Zahlen</h3>
         <div class="club_stats">
             <div class="club_stats__tile">
-                <h4>Mitglieder</h4>
+                <h4>Mitgliederzahl</h4>
                 <div class="club_stats__chart">
                     {% localize off %}
                     <svg class="club_stats__donut" viewBox="0 0 42 42" role="img" aria-label="{{ stats.members_total }} Mitglieder nach Alter">
@@ -94,7 +94,7 @@
             </div>
 
             <div class="club_stats__tile">
-                <h4>Trainings pro Woche</h4>
+                <h4>Trainingszeiten</h4>
                 <div class="club_stats__chart">
                     {# a ring of weekdays (Mo at 12 o'clock), one segment per training coloured by its age group, the total in the middle #}
                     {% localize off %}
@@ -130,17 +130,17 @@
                 <img class="club_pages__icon" src="{{ STATIC_URL }}/static/icons/offers.svg" alt="">
                 <h4>Unser Angebot</h4>
             </a>
-            <a class="club_stats__tile club_pages__card" href="#philosophie" data-panel="philosophie" aria-expanded="false">
+            <a class="club_stats__tile club_pages__card" href="#leitbild" data-panel="leitbild" aria-expanded="false">
                 <img class="club_pages__icon" src="{{ STATIC_URL }}/static/icons/philosophie.svg" alt="">
-                <h4>Philosophie</h4>
+                <h4>Unser Leitbild</h4>
             </a>
             <a class="club_stats__tile club_pages__card" href="#team" data-panel="team" aria-expanded="false">
                 <img class="club_pages__icon" src="{{ STATIC_URL }}/static/icons/team.svg" alt="">
-                <h4>Das Team</h4>
+                <h4>Unser Team</h4>
             </a>
         </div>
         <div class="club_panel" id="angebot" hidden>{% include "public/club/offers.html" %}</div>
-        <div class="club_panel" id="philosophie" hidden>{% include "public/club/philosophy.html" %}</div>
+        <div class="club_panel" id="leitbild" hidden>{% include "public/club/leitbild.html" %}</div>
         <div class="club_panel" id="team" hidden>{% include "public/club/team.html" %}</div>
         <script>
             (function () {
@@ -166,36 +166,30 @@
                     show(open ? null : card.dataset.panel, !open);
                     history.replaceState(null, '', open ? location.pathname : '#' + card.dataset.panel);
                 }));
+                // parallax as on the old pages, for every .parallax frame: its photo (taller than the
+                // frame) moves slower than the page, at most by the part that sticks out
+                const frames = [...document.querySelectorAll('.parallax')];
+                let queued = false;
+                function parallax() {
+                    queued = false;
+                    frames.forEach(frame => {
+                        const r = frame.getBoundingClientRect(), img = frame.querySelector('img');
+                        if (!r.height || r.bottom < 0 || r.top > window.innerHeight) return;  // closed or out of view
+                        const spare = (img.offsetHeight - r.height) / 2;
+                        const shift = (r.top + r.height / 2 - window.innerHeight / 2) * -0.15;
+                        img.style.transform = `translateY(${Math.max(-spare, Math.min(spare, shift))}px)`;
+                    });
+                }
+                const queue = () => { if (!queued) { queued = true; requestAnimationFrame(parallax); } };
+                window.addEventListener('scroll', queue, { passive: true });
+                window.addEventListener('resize', queue);
+                document.querySelectorAll('.club_panel').forEach(panel =>
+                    new MutationObserver(queue).observe(panel, { attributes: true, attributeFilter: ['hidden'] }));
                 // coming from an old subpage address (or a shared link): that panel opened
                 const fromHash = location.hash.slice(1);
                 if ([...cards].some(card => card.dataset.panel === fromHash)) show(fromHash, true);
             })();
         </script>
-    </section>
-    <section>
-        <h2>Kinderschutz im Sport</h2>
-        <p><strong>Jedes Kind hat das Recht, in einem geschützten Rahmen heranzuwachsen</strong><br>
-            Als Verein liegt uns das Thema Kindeswohl besonders am Herzen und wir setzen uns dafür ein, Kindern und Jugendlichen 
-            im Training einen <strong>sicheren und geschützten Raum</strong> zu bieten.<br>
-        </p>
-        <br>
-
-        <p><strong>Für Kinder und Jugendliche:</strong> Wenn du außerhalb des Trainings Hilfe brauchst oder mit jemandem reden möchtest, 
-            kannst du dich jederzeit an folgende Stellen wenden:</p>
-            <ul class="markdown">
-                <li>Anonyme und kostenfreie Beratung für Eltern, Kinder und Jugendliche:<a href="https://www.nummergegenkummer.de/" target="_blank" class="more_info_button">https://www.nummergegenkummer.de/</a></li>
-                <li>Erste Hilfe zur mentalen Gesundheit:<a href="https://between-the-lines.de/" target="_blank" class="more_info_button">https://between-the-lines.de/</a></li>
-                <li>Gefühle fetzen<a href="https://www.gefuehle-fetzen.net/" target="_blank" class="more_info_button">https://www.gefuehle-fetzen.net/</a></li>
-                <li>klicksafe für Jugendliche: <a href="https://www.klicksafe.de/jugendliche" target="_blank" class="more_info_button">https://www.klicksafe.de/jugendliche</a></li>
-            </ul>
-            <br>
-        <p><strong>Für Eltern und Bezugspersonen::</strong> Wenn du dir Sorgen machst, Fragen hast oder selbst Unterstützung brauchst, dann kannst du es hier versuchen:</p>
-            <ul class="markdown">
-                <li>Kostenfreie Beratung für Eltern, Kinder und Jugendliche:<a href="https://www.nummergegenkummer.de/" target="_blank" class="more_info_button">https://www.nummergegenkummer.de/</a></li>
-                <li>Erziehungs- und Familienberatung der Stadt Leipzig:<a href="https://www.leipzig.de/buergerservice-und-verwaltung/aemter-und-behoerdengaenge/behoerden-und-dienstleistungen/dienststelle/erziehungs-und-familienberatung-5133" target="_blank" class="more_info_button">https://www.leipzig.de/</a></li>
-                <li>klicksafe: Hilfestellungen für mehr Sicherheit im Netz:<a href="https://www.klicksafe.de/" target="_blank" class="more_info_button">https://www.klicksafe.de/</a></li>
-            </ul>
-
     </section>
     {% endblock %}
     {% block picture2 %}

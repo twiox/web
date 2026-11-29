@@ -3705,6 +3705,50 @@ label.mdc-text-field--filled.mdc-text-field--disabled{
     }
 }
 // "Das Team": a card per trainer and board member, photo and name, in a section per role
+// "Unser Angebot": a section each for training, events and Mitbestimmung; phones and tablets: the
+// photo above the text (full width), from desktops: side by side, the photo switching sides from
+// section to section
+.offer_section{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: $padding_medium;
+    & + &{
+        margin-top: $padding_big;
+    }
+    // the photo's frame (.parallax): a strip above the text, from desktops 4:3 beside it
+    &__photo{
+        width: 100%;
+        height: 300px;
+    }
+    &__text{
+        h4{
+            margin: 0 0 $padding_small 0;
+        }
+        h5{
+            margin: $padding_medium 0 4px 0;
+        }
+        p{
+            text-align: left;
+            line-height: 1.6;
+        }
+        p + p{
+            margin-top: $padding_small;
+        }
+    }
+    @media (min-width: $desktop){
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: $padding_big;
+        align-items: start;
+        &__photo{
+            height: auto;
+            aspect-ratio: 4 / 3;
+        }
+        // every second section: the photo on the right
+        &:nth-of-type(even) &__photo{
+            order: 2;
+        }
+    }
+}
 // everything below the photo: more room than the panel's own padding
 .team_sections{
     padding: $padding_small $padding_big $padding_medium $padding_big;
@@ -3767,12 +3811,10 @@ label.mdc-text-field--filled.mdc-text-field--disabled{
         font-size: $font_small;
     }
 }
-// trial: a wide photo at the top of the team panel, a strip with a parallax effect: the photo is
-// taller than the strip and moved by the script in club/team.html
-.team_photo{
+// a photo frame with a parallax effect: the photo is taller than the frame and moved by the script
+// in interested_index.html; the frame sets the size
+.parallax{
     position: relative;
-    height: 320px;
-    margin-bottom: $padding_medium;
     overflow: hidden;
     img{
         position: absolute;
@@ -3784,7 +3826,47 @@ label.mdc-text-field--filled.mdc-text-field--disabled{
         will-change: transform;
     }
 }
-// the panel of a card ("Unser Angebot", "Philosophie", "Das Team"), below the cards
+// a wide photo strip at the top of a panel (team, Leitbild)
+.panel_photo{
+    height: 320px;
+    margin-bottom: $padding_medium;
+}
+// "Leitbild": a numbered section each, the heading centred, the text in two columns (.two_cols, from
+// tablets); a thin line between the sections
+.leitbild_section{
+    padding: $padding_medium $padding_big;
+    & + &{
+        border-top: 1px solid $quartiary_bg;
+    }
+    > h4{
+        margin: 0 0 $padding_medium 0;
+        text-align: center;
+    }
+}
+.leitbild_text{
+    h5{
+        margin: $padding_medium 0 4px 0;
+        break-after: avoid;  // a heading stays with its text
+        &:first-child{
+            margin-top: 0;
+        }
+    }
+    p{
+        text-align: left;
+        line-height: 1.6;
+    }
+    p + p, ul + p{
+        margin-top: $padding_small;
+    }
+    ul{
+        margin: 4px 0 0 0;
+        break-inside: avoid;
+    }
+    li a{
+        padding: 0 0 0 4px;  // links have padding by default
+    }
+}
+// the panel of a card ("Unser Angebot", "Leitbild", "Das Team"), below the cards
 .club_panel{
     margin: $padding_small $padding_small 0 $padding_small;
     padding: $padding_medium;

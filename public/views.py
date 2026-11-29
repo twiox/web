@@ -129,7 +129,7 @@ def interested_offers(request):
 
 
 def interested_philosophy(request):
-    return redirect(reverse("interested_index") + "#philosophie")
+    return redirect(reverse("interested_index") + "#leitbild")
 
 
 def interested_team(request):
