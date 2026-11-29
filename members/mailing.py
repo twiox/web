@@ -63,6 +63,22 @@ def user_addresses(users, trainer_address=False):
     return {pk: list(dict.fromkeys(e.strip() for e in emails if e and e.strip())) for pk, emails in found.items()}
 
 
+def trainer_copies(trainers):
+    """The copies besides the recipients: the board (TO_EMAIL) and the given trainers, with their public
+    trainer address. Trainers without one are skipped, with a hint for the form. Returns (info_to, hints)."""
+    info_to, hints = [("Vorstand", settings.TO_EMAIL)], []
+    for trainer in sorted(set(trainers), key=lambda t: t.user.first_name):
+        address = (trainer.trainer_email or "").strip()
+        if address:
+            info_to.append((trainer.user.get_full_name(), address))
+        else:
+            hints.append(f"{trainer.user.get_full_name()} hat keine öffentliche Trainer-E-Mail-Adresse und bekommt die E-Mail nicht.")
+    unique = {}
+    for name, address in info_to:
+        unique.setdefault(address, name)  # e.g. a trainer whose public address is the club address
+    return [(name, address) for address, name in unique.items()], hints
+
+
 def reply_addresses(user):
     """Replies go to the board and to the sender's public trainer address, if there is one. An address
     with special characters before the @ stays out: it would empty the whole Reply-To header.

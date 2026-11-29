@@ -2,7 +2,7 @@ from .forms import GroupEmailForm, TrainerForm, TrainerSelfForm
 from .models import TrainingSessionEntry, TrainingSessionParticipant, month_of
 from django.contrib import messages
 from django.shortcuts import render, get_object_or_404
-from members.mailing import email_page, recipient, reply_addresses, send_form, user_addresses
+from members.mailing import email_page, recipient, reply_addresses, send_form, trainer_copies, user_addresses
 from members.models import Message, Trainer, Session, Profile
 from members.breadcrumbs import trail, with_von
 from members.roles import BoardRequiredMixin, PrivilegedRequiredMixin, TrainerRequiredMixin, is_privileged, is_trainer
@@ -16,7 +16,6 @@ from django.http import HttpResponseRedirect, JsonResponse
 from django.contrib.auth.decorators import user_passes_test
 from django.views.decorators.http import require_POST
 from datetime import date, datetime, timedelta
-from django.conf import settings
 from django.db.models import Count, Max, Q
 from itertools import groupby
 
@@ -266,22 +265,6 @@ def trainer_group_note(request, pk, profile_pk):
 GROUP_EMAIL_GREETING = "Liebe Trainingsgruppe,"
 
 
-def group_email_copies(session):
-    """Besides the participants, the e-mail goes to the board (TO_EMAIL) and to every trainer of the
-    training time, with their public trainer address. Trainers without one are skipped, with a hint in the form."""
-    info_to, hints = [("Vorstand", settings.TO_EMAIL)], []
-    for trainer in session.trainer.select_related("user").order_by("user__first_name"):
-        address = (trainer.trainer_email or "").strip()
-        if address:
-            info_to.append((trainer.user.get_full_name(), address))
-        else:
-            hints.append(f"{trainer.user.get_full_name()} hat keine öffentliche Trainer-E-Mail-Adresse und bekommt die E-Mail nicht.")
-    unique = {}
-    for name, address in info_to:
-        unique.setdefault(address, name)  # e.g. a trainer whose public address is the club address
-    return [(name, address) for address, name in unique.items()], hints
-
-
 def group_recipients(session):
     """Everyone on the list with their addresses: the own one and the additional ones (e.g. a parent's)."""
     participants = group_participants(session)
@@ -292,11 +275,11 @@ def group_recipients(session):
 @user_passes_test(is_privileged)
 def trainer_group_email(request, pk):
     """Writes to everyone on a training time's list, one e-mail each; the board and the training time's
-    trainers get the same e-mail (see group_email_copies). Participants, board and trainers can be
+    trainers get the same e-mail (see mailing.trainer_copies). Participants, board and trainers can be
     left out in the form. Optionally also a notice at the training time. Sending: members/mailing.py."""
     session = get_object_or_404(Session, pk=pk)
     recipients = group_recipients(session)
-    info_to, hints = group_email_copies(session)
+    info_to, hints = trainer_copies(session.trainer.all())
     reply_to, reply_hints = reply_addresses(request.user)
     crumbs = group_trail(request, session, current="E-Mail an alle")
     form = GroupEmailForm(request.POST or None, recipients=recipients, info_to=info_to)

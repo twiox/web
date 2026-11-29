@@ -21,8 +21,8 @@ from django.core.mail import EmailMessage
 from django.template.loader import render_to_string
 from django.conf import settings
 from .forms import OrganizerForm, ProbetrainingForm, PublicEventForm, TeamerForm, TesterForm, TrialDateFormSet, TrialGroupForm
-from members.models import Chairman
-from members.mailing import EmailForm, email_page, html_email, recipient, reply_addresses, send_form
+from members.models import Chairman, Trainer
+from members.mailing import EmailForm, email_page, html_email, recipient, reply_addresses, send_form, trainer_copies
 from .models import (
     Teamer,
     PublicEvent,
@@ -36,7 +36,7 @@ from .trials import (
     finished_testers, group_attendance, is_photo, upcoming_trial_dates, weekday_matches,
 )
 from members.breadcrumbs import trail, with_von
-from members.roles import BoardRequiredMixin, PrivilegedRequiredMixin, board_required, is_board, is_privileged, json_privileged_required
+from members.roles import BoardRequiredMixin, PrivilegedRequiredMixin, board_required, is_board, is_privileged, json_privileged_required, privileged_required
 
 
 def interested_index(request):
@@ -450,6 +450,38 @@ class TrialGroupDetailView(LoginRequiredMixin, PrivilegedRequiredMixin, DetailVi
             **trial_group_trail(self.request, self.object),
         )
         return context
+
+
+TRIAL_EMAIL_GREETING = "Liebe Probetrainingsgruppe,"
+
+
+@login_required
+@privileged_required
+def trial_group_email(request, pk):
+    """E-mail to everyone in a trial group, from the group page; one e-mail each, the board and the
+    trainers of the group's training times get a copy. Not for archived groups (no personal data left).
+    Sending: members/mailing.py."""
+    group = get_object_or_404(TrialGroup, pk=pk, archived__isnull=True)
+    testers = group.testers.order_by("first_name", "last_name")
+    recipients = [recipient(t.pk, f"{t.first_name} {t.last_name}", [t.email.strip()] if t.email and t.email.strip() else [])
+                  for t in testers]
+    trainers = Trainer.objects.filter(session__trial_dates__group=group, active=True).select_related("user").distinct()
+    info_to, hints = trainer_copies(trainers)
+    reply_to, reply_hints = reply_addresses(request.user)
+    crumbs = trial_group_trail(request, group, current="E-Mail an alle")
+    form = EmailForm(request.POST or None, recipients=recipients, info_to=info_to)
+    reason = "Du bekommst diese E-Mail, da du für ein Probetraining bei Twio X e.V. angemeldet bist."
+    if request.method == "POST" and form.is_valid():
+        text = send_form(request, form, recipients, info_to, reply_to, greeting=TRIAL_EMAIL_GREETING, reason=reason)
+        if text is None:
+            messages.add_message(request, messages.ERROR, "Die E-Mails konnten nicht gesendet werden – bitte später nochmal versuchen.")
+        else:
+            messages.add_message(request, messages.SUCCESS, text)
+            return HttpResponseRedirect(crumbs["back_url"])
+    return render(request, "public/trial_group_email.html", {
+        **crumbs, "object": group, "title": "E-Mail an alle",
+        **email_page(request, form, recipients, info_to, reply_to, hints + reply_hints, greeting=TRIAL_EMAIL_GREETING, reason=reason),
+    })
 
 
 class TrialGroupDeleteView(LoginRequiredMixin, PrivilegedRequiredMixin, DeleteView):

@@ -23,12 +23,15 @@
     </div>
     {% if object.notes %}<p class="trial_group_notes">{{ object.notes|linebreaksbr }}</p>{% endif %}
 
-    {% if is_board and not object.archived %}
+    {% if not object.archived %}
     <div class="trial_group_archive">
+        {% if rows %}<a class="table_action table_action--primary" href="{% url 'trial_group_email' object.pk %}?von={{ von_next|urlencode }}"><i class="far fa-envelope"></i> E-Mail an alle</a>{% endif %}
+        {% if is_board %}
         <button type="button" class="table_action" data-archive="archive_dialog_{{ object.pk }}" {% if not can_archive %}disabled{% endif %}><i class="fas fa-archive"></i> Gruppe archivieren</button>
         {% if not can_archive %}<span class="member_panel__hint">Geht, sobald alle Mitglied oder nicht Mitglied geworden sind.</span>{% endif %}
+        {% endif %}
     </div>
-    {% if can_archive %}{% include "public/_archive_dialog.html" with group=object size=rows|length members=archive_members %}{% endif %}
+    {% if is_board and can_archive %}{% include "public/_archive_dialog.html" with group=object size=rows|length members=archive_members %}{% endif %}
     {% endif %}
 
     {% if object.archived %}
