@@ -3635,6 +3635,31 @@ label.mdc-text-field--filled.mdc-text-field--disabled{
 // interested page, "Unser Verein": the summary and the club in numbers (public/club_stats.py).
 // Colours: the first three slots of the validated categorical palette, dark steps (blue, orange,
 // aqua); a single series (the week) in the site colour
+.club_title{
+    text-align: center;
+}
+// interested page: the round button under the summary, scrolls to "Teilnahme"
+.scroll_cue{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin: $padding_medium auto 0 auto;
+    padding: 0;  // links have padding by default
+    border-radius: 50%;
+    background-color: $primary;
+    color: white;
+    font-size: 1.1rem;
+    &:hover, &:focus-visible{
+        background-color: $primary_hover;
+        color: white;
+    }
+}
+.club_stats_title{
+    margin: $padding_big 0 0 0;
+    text-align: center;
+}
 .club_summary{
     max-width: 760px;
     line-height: 1.6;
@@ -3665,7 +3690,7 @@ label.mdc-text-field--filled.mdc-text-field--disabled{
         }
     }
     // the sides as the subpage tiles below, which sit in a .padding_all_small
-    margin: $padding_big $padding_small 0 $padding_small;
+    margin: $padding_small $padding_small 0 $padding_small;  // right below its title
     // sizes follow the tile's width (cqw = 1 % of it), the same in all three tiles: ring, legend
     // and headline fit from a 360px phone to the narrow desktop columns at 1000px
     &__tile{
@@ -3675,9 +3700,11 @@ label.mdc-text-field--filled.mdc-text-field--disabled{
         gap: 4px;
         padding: $padding_medium;
         background-color: $tertiary_bg;
-        h3{
+        h4{
             margin: 0 0 $padding_small 0;
-            font-size: unquote("min(1.5rem, 7.5cqw)");  // on one line, so the rings of all tiles start at one height
+            // the h4 size ($font_large), smaller only where needed to stay on one line, so the rings of
+            // all tiles start at one height
+            font-size: unquote("min(#{$font_large}, 6cqw)");
             text-align: center;
         }
     }

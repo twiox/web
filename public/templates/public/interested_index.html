@@ -18,7 +18,7 @@
     {% endblock %}
     {% block content %}
     <section id="The_Club">
-        <h1>Twio X e.V - Parkour Leipzig</h1>
+        <h1 class="club_title">Twio X e.V - Parkour Leipzig</h1>
         <p class="club_summary">
             Bei uns trainieren Kinder, Jugendliche und Erwachsene Parkour – angeleitet von unseren Trainer*innen in der Halle
             und draußen in der Stadt, oder frei in offenen Trainings. Dabei geht es uns nicht nur um Sprünge und Technik, sondern
@@ -27,11 +27,26 @@
             für bessere Trainingsmöglichkeiten. Getragen wird der Verein von Ehrenamtlichen.
         </p>
 
+        {# to the trial training and membership form further down #}
+        <a href="#participate" class="scroll_cue" id="scroll_cue" title="Zur Teilnahme" aria-label="Zur Teilnahme"><i class="fas fa-arrow-down"></i></a>
+        <script>
+            // smooth, and below the sticky navigation instead of under it
+            document.getElementById('scroll_cue').addEventListener('click', event => {
+                const target = document.getElementById('participate');
+                if (!target) return;
+                event.preventDefault();
+                const nav = document.getElementById('nav');
+                const top = target.getBoundingClientRect().top + window.scrollY - (nav ? nav.offsetHeight : 0) - 10;
+                window.scrollTo({ top, behavior: 'smooth' });
+            });
+        </script>
+
         {# the club in numbers; data from public/club_stats.py #}
         {% load l10n %}
+        <h3 class="club_stats_title">Der Verein in Zahlen</h3>
         <div class="club_stats">
             <div class="club_stats__tile">
-                <h3>Mitglieder</h3>
+                <h4>Mitglieder</h4>
                 <div class="club_stats__chart">
                     {% localize off %}
                     <svg class="club_stats__donut" viewBox="0 0 42 42" role="img" aria-label="{{ stats.members_total }} Mitglieder nach Alter">
@@ -54,7 +69,7 @@
             </div>
 
             <div class="club_stats__tile">
-                <h3>Veranstaltungen</h3>
+                <h4>Veranstaltungen</h4>
                 <div class="club_stats__chart">
                     {# one ring per year, this year outside; arcs relative to the busiest year #}
                     {% localize off %}
@@ -79,7 +94,7 @@
             </div>
 
             <div class="club_stats__tile">
-                <h3>Trainings pro Woche</h3>
+                <h4>Trainings pro Woche</h4>
                 <div class="club_stats__chart">
                     {# a ring of weekdays (Mo at 12 o'clock), one segment per training coloured by its age group, the total in the middle #}
                     {% localize off %}
