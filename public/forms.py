@@ -169,14 +169,14 @@ class PublicEventEditForm(EventContentMixin, MdcFormMixin, forms.ModelForm):
 
     asset_owner = "public_event"
 
-    IMAGES = ["header_picture", "thumbnail_long", "thumbnail_high"]
+    IMAGES = ["header_picture", "thumbnail_long"]
     DOCUMENTS = ["teilnahmebedingungen", "datenschutz", "einverstaendnis"]
 
     class Meta:
         model = PublicEvent
         fields = [
             "title", "place", "base_costs", "hinweis", "info_only", "start_date", "end_date", "deadline",
-            "header_picture", "thumbnail_long", "thumbnail_high", "teilnahmebedingungen", "datenschutz", "einverstaendnis",
+            "header_picture", "thumbnail_long", "teilnahmebedingungen", "datenschutz", "einverstaendnis",
             "capture", "content",
         ]
         labels = {
@@ -186,7 +186,6 @@ class PublicEventEditForm(EventContentMixin, MdcFormMixin, forms.ModelForm):
             "info_only": "Nur Ankündigung",
             "header_picture": "Titelbild",
             "thumbnail_long": "Vorschaubild Querformat",
-            "thumbnail_high": "Vorschaubild Hochformat",
             "einverstaendnis": "Einverständniserklärung",
         }
 

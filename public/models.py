@@ -155,6 +155,11 @@ class PublicEvent(SignupRules, EventDescription, models.Model):
             slug, number = f"{base}-{number}", number + 1
         return slug
 
+    @property
+    def card_picture(self):
+        """Photo for the event card; the preview image is optional."""
+        return self.thumbnail_long or self.header_picture
+
     #This we need to return the url on creating a new event
     def get_absolute_url(self):
         return reverse('public_event', kwargs={"event_slug": self.slug})

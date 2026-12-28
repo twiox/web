@@ -1,0 +1,14 @@
+{# one public event on the Interessierte page: text on the left, the photo fills the rest #}
+<article class="event_card event_card--link public_event_card">
+    <div class="polygon primary event_card__date">
+        <span class="event_card__day">{{ event.start_date|date:"j" }}</span>
+        <span class="event_card__month">{{ event.start_date|date:"M" }}</span>
+    </div>
+    <div class="public_event_card__info">
+        {# the title link covers the whole card (see .event_card__link) #}
+        <h2><a class="event_card__link" href="{% url 'public_event' event.slug %}">{{ event.title }}</a></h2>
+        <p class="public_event_card__meta">{% include "members/snippets/event_dates.html" with object=event %}{% if event.place %} · {{ event.place }}{% endif %}</p>
+        {% if event.capture %}<p class="public_event_card__text">{{ event.capture }}</p>{% endif %}
+    </div>
+    {% if event.card_picture %}<img class="public_event_card__photo" src="{{ event.card_picture.url }}" alt="" loading="lazy">{% endif %}
+</article>

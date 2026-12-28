@@ -25,10 +25,8 @@
 {% endblock %}
 {% block content %}
 <section class="member_page">
-    <div class="session_header">
-        <h1>{{ object.title }}</h1>
-    </div>
-    <p class="member_panel__hint event_detail_meta">
+    <h1 class="public_event_title">{{ object.title }}</h1>
+    <p class="member_panel__hint event_detail_meta public_event_meta">
         {% if is_board %}<a href="{% url 'public_event_change' object.pk %}" title="Bearbeiten"><i class="fas fa-pen-square"></i></a>{% endif %}
         {% if is_board %}<a href="{% url 'public_event_delete' object.pk %}" title="Löschen"><i class="far fa-minus-square"></i></a>{% endif %}
         {% include "members/snippets/event_dates.html" %}{% if object.place %} · {{ object.place }}{% endif %}
