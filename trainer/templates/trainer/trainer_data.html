@@ -22,6 +22,20 @@
         </div>
 
         <div class="session_card">
+            <h3>Dokumente</h3>
+            {% for name, file in documents %}
+                {% if file %}
+                <a class="document_link" href="{{ file.url }}"><i class="fas fa-file-download fa-fw"></i> {{ name }}</a>
+                {% else %}
+                <span class="document_link document_link--missing"><i class="far fa-file fa-fw"></i> {{ name }} fehlt</span>
+                {% endif %}
+            {% endfor %}
+            <p class="member_panel__hint">Fehlende Dokumente bitte beim Vorstand einreichen.</p>
+        </div>
+
+        <hr class="trainer_data_grid__separator">
+
+        <div class="session_card">
             <h3>Lizenz & Bezahlung</h3>
             <table class="data_list">
                 <tr><th>Lizenzstufe</th><td>{{ trainer.license_level|default:"–" }}</td></tr>
@@ -40,15 +54,45 @@
         </div>
 
         <div class="session_card">
-            <h3>Dokumente</h3>
-            {% for name, file in documents %}
-                {% if file %}
-                <a class="document_link" href="{{ file.url }}"><i class="fas fa-file-download fa-fw"></i> {{ name }}</a>
-                {% else %}
-                <span class="document_link document_link--missing"><i class="far fa-file fa-fw"></i> {{ name }} fehlt</span>
-                {% endif %}
-            {% endfor %}
-            <p class="member_panel__hint">Fehlende Dokumente bitte beim Vorstand einreichen.</p>
+            <div class="qualification_header">
+                <h3>Weiterbildungen</h3>
+                <a href="{% url 'qualification_self_create' %}" class="table_action table_action--primary"><i class="far fa-plus-square"></i> Neue Weiterbildung</a>
+            </div>
+            {% with qualifications=trainer.qualifications.all %}
+            {% if qualifications %}
+            <div class="member_table_wrapper">
+                <table class="member_table member_table--static">
+                    <thead><tr><th>Datum</th><th>Name</th><th>LE</th><th>Zertifikat</th><th></th></tr></thead>
+                    <tbody>
+                    {% for group in trainer.qualification_years %}
+                        <tr class="qualification_year">
+                            <td colspan="2">{{ group.year }}</td>
+                            <td colspan="3">{{ group.credits|floatformat:"-2" }}</td>
+                        </tr>
+                    {% for qualification in group.qualifications %}
+                        <tr>
+                            <td>{{ qualification.date|date:"d.m.Y" }}</td>
+                            <td class="qualification_name">{{ qualification.name }}</td>
+                            <td>{{ qualification.credits|floatformat:"-2" }}</td>
+                            <td><a class="more_info_button" href="{{ qualification.certificate.url }}" target="_blank">PDF</a></td>
+                            <td class="table_actions">
+                                <form method="POST" action="{% url 'qualification_self_delete' qualification.pk %}"
+                                      onsubmit="return confirm('Weiterbildung und Zertifikat wirklich löschen?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="icon_button" title="Löschen"><i class="far fa-trash-alt"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <p>LE insgesamt: <strong>{{ trainer.qualification_credits|floatformat:"-2" }}</strong></p>
+            {% else %}
+            <p class="member_panel__hint">Noch keine Weiterbildungen eingetragen.</p>
+            {% endif %}
+            {% endwith %}
         </div>
     </div>
 </section>

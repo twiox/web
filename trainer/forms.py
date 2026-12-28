@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 from django import forms
 from members.mailing import EmailForm
-from members.models import Trainer
+from members.models import Qualification, Trainer
 from accounts.forms import MdcFormMixin, date_widget
 from .models import TrainingSessionEntry
 
@@ -140,6 +140,34 @@ class TrainerForm(MdcFormMixin, forms.ModelForm):
 class TrainerSelfForm(TrainerForm):
     class Meta(TrainerForm.Meta):
         fields = [name for name in TrainerForm.Meta.fields if name != "salary"]
+
+
+CERTIFICATE_MAX_MB = 10
+
+
+class QualificationForm(MdcFormMixin, forms.ModelForm):
+    """A training event with its certificate; the view sets the trainer."""
+
+    class Meta:
+        model = Qualification
+        fields = ["name", "date", "credits", "certificate"]
+        widgets = {"date": date_widget(), "certificate": forms.FileInput}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["credits"].widget.attrs["min"] = 0
+        self.fields["certificate"].widget.attrs.pop("class", None)
+
+    def clean_certificate(self):
+        # the media folder is served from our domain, so look into the file and not only at its name
+        certificate = self.cleaned_data["certificate"]
+        if certificate.size > CERTIFICATE_MAX_MB * 1024 * 1024:
+            raise forms.ValidationError(f"Die Datei ist größer als {CERTIFICATE_MAX_MB} MB.")
+        is_pdf = certificate.read(5) == b"%PDF-"
+        certificate.seek(0)
+        if not is_pdf:
+            raise forms.ValidationError("Die Datei ist kein gültiges PDF.")
+        return certificate
 
 
 class GroupEmailForm(EmailForm):

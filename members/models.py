@@ -1,9 +1,11 @@
 from decimal import Decimal
+from itertools import groupby
 from pathlib import Path
 from uuid import uuid4
 
 from django.db import models
 from django.core.exceptions import ValidationError
+from django.core.validators import FileExtensionValidator, MinValueValidator
 from django.db.models import Q
 from django.contrib.auth.models import User
 from django.urls import reverse  # to get absolut_urls
@@ -338,6 +340,20 @@ class Trainer(models.Model):
     def image_url(self):
         return self.image.url if self.image else static(PROFILE_PLACEHOLDER)
 
+    @property
+    def qualification_credits(self):
+        # summed here instead of in the database, so prefetched qualifications are used
+        return sum(q.credits for q in self.qualifications.all())
+
+    @property
+    def qualification_years(self):
+        """The qualifications grouped by year with the year's credits, newest first (often 15 credits in 5 years are needed)."""
+        years = []
+        for year, group in groupby(self.qualifications.all(), key=lambda q: q.date.year):  # ordered by date
+            group = list(group)
+            years.append({"year": year, "qualifications": group, "credits": sum(q.credits for q in group)})
+        return years
+
     def trainer_info(self):
         info = [f"Trainer:\t{self.user.first_name} {self.user.last_name}"]
         if self.license_number:
@@ -346,6 +362,33 @@ class Trainer(models.Model):
             info.append(f"Gültigkeit:\t{self.license_valid.strftime('%d.%m.%Y')}")
 
         return "\n".join(info)
+
+
+def qualification_path(instance, filename):
+    # media files are public, so the names must not be guessable
+    return f"trainer_stuff/qualifications/{uuid4().hex}{Path(filename).suffix.lower()}"
+
+
+class Qualification(models.Model):
+    """A course or other training event a trainer attended, with the certificate as PDF."""
+
+    trainer = models.ForeignKey(
+        Trainer, on_delete=models.CASCADE, related_name="qualifications", verbose_name="Trainer"
+    )
+    name = models.CharField("Name der Weiterbildung", max_length=200)
+    date = models.DateField("Datum")
+    credits = models.FloatField("LE", validators=[MinValueValidator(0)])
+    certificate = models.FileField(
+        "Zertifikat (PDF)", upload_to=qualification_path, validators=[FileExtensionValidator(["pdf"])]
+    )
+
+    class Meta:
+        verbose_name = "Weiterbildung"
+        verbose_name_plural = "Weiterbildungen"
+        ordering = ["-date"]
+
+    def __str__(self):
+        return f"{self.name} ({self.date:%d.%m.%Y})"
 
 
 class Session(AgeRange):

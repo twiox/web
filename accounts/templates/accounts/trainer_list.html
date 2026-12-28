@@ -22,6 +22,7 @@
                     <th>Lizenznummer</th>
                     <th>Gültig bis</th>
                     <th>Dokumente</th>
+                    <th>Weiterbildungen</th>
                     <th>Profilbild</th>
                 </tr>
             </thead>
@@ -54,10 +55,11 @@
                         {% if object.contract %}<a class="more_info_button" href="{{ object.contract.url }}">Vertrag</a>{% endif %}
                         {% if object.codex %}<a class="more_info_button" href="{{ object.codex.url }}">Ehrenkodex</a>{% endif %}
                     </td>
+                    <td>{% include "accounts/snippets/trainer_qualifications.html" %}</td>
                     <td><a class="more_info_button" href="{{ object.image_url }}">Ansehen</a></td>
                 </tr>
             {% empty %}
-                <tr><td colspan="10">Noch keine Trainer*innen.</td></tr>
+                <tr><td colspan="11">Noch keine Trainer*innen.</td></tr>
             {% endfor %}
             </tbody>
         </table>
@@ -81,6 +83,7 @@
                         <th>Lizenznummer</th>
                         <th>Gültig bis</th>
                         <th>Dokumente</th>
+                        <th>Weiterbildungen</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -106,6 +109,7 @@
                             {% if object.contract %}<a class="more_info_button" href="{{ object.contract.url }}">Vertrag</a>{% endif %}
                             {% if object.codex %}<a class="more_info_button" href="{{ object.codex.url }}">Ehrenkodex</a>{% endif %}
                         </td>
+                        <td>{% include "accounts/snippets/trainer_qualifications.html" %}</td>
                     </tr>
                 {% endfor %}
                 </tbody>

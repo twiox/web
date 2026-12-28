@@ -1951,12 +1951,28 @@ footer{
         border-radius: 50%;
         object-fit: cover;
         flex-shrink: 0;
+        // as high as the contact details next to it; smaller on phones, so those keep enough room
+        @media (min-width: 600px){
+            width: 160px;
+            height: 160px;
+        }
     }
 }
-// the profile card gets more room for name and email
+// contact and documents, a line, then license and further training; one column on small screens
+.trainer_data_grid{
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    &__separator{
+        grid-column: 1 / -1;
+        width: 100%;
+        margin: $padding_small 0;
+        border: none;
+        border-top: 1px solid $quartiary_bg;
+    }
+}
 @media (min-width: 1000px){
     .trainer_data_grid{
-        grid-template-columns: 1.4fr 1fr 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 .data_list{
@@ -1988,6 +2004,43 @@ footer{
         background-color: transparent;
         border: 1px dashed $quartiary_bg;
         color: grey;
+    }
+}
+
+/* Qualifications: "Meine Daten" and the trainer list */
+.member_table td.qualification_name{
+    white-space: normal;
+}
+.qualification_header{
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: $padding_small;
+    margin-bottom: $padding_small;
+}
+.qualification_cell{
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+}
+.member_table tr.qualification_year td{
+    background-color: $quartiary_bg;
+    color: white;
+    font-weight: bold;
+}
+.qualification_list{
+    summary{
+        cursor: pointer;
+    }
+    &__year{
+        display: block;
+        margin-top: 6px;
+    }
+    &__item{
+        display: flex;
+        align-items: center;
+        gap: $padding_small;
     }
 }
 

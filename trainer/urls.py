@@ -10,5 +10,7 @@ urlpatterns = [
     path("gruppen/<int:pk>/notiz/<int:profile_pk>", views.trainer_group_note, name="trainer_group_note"),
     path("gruppen/<int:pk>/email", views.trainer_group_email, name="trainer_group_email"),
     path("daten", views.trainer_data, name="trainer_data"),
+    path("daten/qualifikationen/neu", views.QualificationSelfCreateView.as_view(), name="qualification_self_create"),
+    path("daten/qualifikationen/<int:pk>/loeschen", views.QualificationSelfDeleteView.as_view(), name="qualification_self_delete"),
     path('update/', views.TrainerSelfUpdateView.as_view(),name="trainer_self_update_form"),
 ]

@@ -1,16 +1,16 @@
-from .forms import GroupEmailForm, TrainerForm, TrainerSelfForm
+from .forms import GroupEmailForm, QualificationForm, TrainerForm, TrainerSelfForm
 from .models import TrainingSessionEntry, TrainingSessionInvoice, TrainingSessionParticipant, month_of
 from django.contrib import messages
 from django.shortcuts import render, get_object_or_404
 from members.mailing import email_page, recipient, reply_addresses, send_form, trainer_copies, user_addresses
-from members.models import Message, Trainer, Session, Profile
+from members.models import Message, Qualification, Trainer, Session, Profile
 from members.breadcrumbs import trail, with_von
 from members.roles import BoardRequiredMixin, PrivilegedRequiredMixin, TrainerRequiredMixin, is_privileged, is_trainer
 from public.models import TrialGroup
 from public.trials import ACTIVE_GROUP_ORDER, annotate_groups, upcoming_trial_dates
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.messages.views import SuccessMessageMixin
-from django.views.generic import DeleteView, UpdateView, ListView
+from django.views.generic import CreateView, DeleteView, UpdateView, ListView
 from django.urls import reverse, reverse_lazy
 from django.http import HttpResponseRedirect, JsonResponse
 from django.contrib.auth.decorators import user_passes_test
@@ -361,14 +361,16 @@ def trainer_data(request):
     })
 
 class TrainerListView(LoginRequiredMixin, PrivilegedRequiredMixin, ListView):
-    queryset = Trainer.objects.filter(active=True).select_related("user").order_by("user__last_name")
+    queryset = Trainer.objects.filter(active=True).select_related("user").prefetch_related("qualifications").order_by("user__last_name")
     template_name = "accounts/trainer_list.html"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context.update(trail(self.request, "vorstand", "Trainerliste", step="trainerliste", fixed=True))
         # deactivated trainers keep their data (see TrainerDeleteView), listed collapsed below
-        context["inactive_trainers"] = Trainer.objects.filter(active=False).select_related("user").order_by("user__last_name")
+        context["inactive_trainers"] = (
+            Trainer.objects.filter(active=False).select_related("user").prefetch_related("qualifications").order_by("user__last_name")
+        )
         return context
 
 class TrainerDeleteView(LoginRequiredMixin, BoardRequiredMixin, DeleteView):
@@ -410,3 +412,57 @@ class TrainerSelfUpdateView(LoginRequiredMixin, TrainerRequiredMixin, SuccessMes
 
     def get_context_data(self, **kwargs):
         return {**super().get_context_data(**kwargs), **trail(self.request, "trainer/daten", "Bearbeiten", fixed=True)}
+
+
+class QualificationCreateView(LoginRequiredMixin, BoardRequiredMixin, SuccessMessageMixin, CreateView):
+    """The board adds a qualification with its certificate for a trainer (from the trainer list)."""
+
+    form_class = QualificationForm
+    template_name = "trainer/qualification_form.html"
+    success_url = reverse_lazy("trainer_list")
+    success_message = "Weiterbildung hinzugefügt"
+    parent_trail = "vorstand/trainerliste"
+
+    def get_trainer(self):
+        return get_object_or_404(Trainer, pk=self.kwargs["pk"])
+
+    def form_valid(self, form):
+        form.instance.trainer = self.get_trainer()
+        return super().form_valid(form)
+
+    def get_context_data(self, **kwargs):
+        return {
+            **super().get_context_data(**kwargs),
+            **trail(self.request, self.parent_trail, "Neue Weiterbildung", fixed=True),
+            "trainer": self.get_trainer(),
+        }
+
+
+class QualificationSelfCreateView(QualificationCreateView):
+    """Trainers add their own, from "Meine Daten"."""
+
+    success_url = reverse_lazy("trainer_data")
+    parent_trail = "trainer/daten"
+
+    # replaces the board check of the parent class
+    def test_func(self):
+        return is_trainer(self.request.user)
+
+    def get_trainer(self):
+        return self.request.user.trainer
+
+
+class QualificationDeleteView(LoginRequiredMixin, BoardRequiredMixin, SuccessMessageMixin, DeleteView):
+    model = Qualification
+    http_method_names = ["post"]  # the page asks before sending
+    success_url = reverse_lazy("trainer_list")
+    success_message = "Weiterbildung gelöscht"
+
+
+class QualificationSelfDeleteView(LoginRequiredMixin, TrainerRequiredMixin, SuccessMessageMixin, DeleteView):
+    http_method_names = ["post"]
+    success_url = reverse_lazy("trainer_data")
+    success_message = "Weiterbildung gelöscht"
+
+    def get_queryset(self):
+        return self.request.user.trainer.qualifications.all()  # only their own

@@ -1,0 +1,27 @@
+{# table cell in the trainer list: count and credits, opens to the single qualifications; object: the trainer #}
+<div class="qualification_cell">
+{% if is_board %}<a href="{% url 'qualification_create' object.pk %}" title="Neue Weiterbildung"><i class="far fa-plus-square"></i></a>{% endif %}
+{% with qualifications=object.qualifications.all %}
+{% if qualifications %}
+<details class="qualification_list">
+    <summary title="Weiterbildungen anzeigen"><i class="fas fa-caret-down"></i> {{ qualifications|length }} ({{ object.qualification_credits|floatformat:"-2" }} LE)</summary>
+    {% for group in object.qualification_years %}
+    <strong class="qualification_list__year">{{ group.year }}: {{ group.credits|floatformat:"-2" }} LE</strong>
+    {% for qualification in group.qualifications %}
+    <div class="qualification_list__item">
+        <a class="more_info_button" href="{{ qualification.certificate.url }}" target="_blank" title="Zertifikat öffnen">{{ qualification.name }}</a>
+        <span>{{ qualification.credits|floatformat:"-2" }} LE</span>
+        {% if is_board %}
+        <form method="POST" action="{% url 'qualification_delete' qualification.pk %}"
+              onsubmit="return confirm('Weiterbildung und Zertifikat wirklich löschen?');">
+            {% csrf_token %}
+            <button type="submit" class="icon_button" title="Löschen"><i class="far fa-trash-alt"></i></button>
+        </form>
+        {% endif %}
+    </div>
+    {% endfor %}
+    {% endfor %}
+</details>
+{% endif %}
+{% endwith %}
+</div>
