@@ -10,6 +10,15 @@ from .models import PublicEvent, Teamer, Tester, TrialDate, TrialGroup
 SEX_CHOICES = [("weiblich", "weiblich"), ("männlich", "männlich"), ("divers", "divers"), ("keine Angabe", "keine Angabe")]
 
 
+class CaptchaField(forms.CharField):
+    """Against spam bots: the visitor types in the word shown next to the field."""
+
+    def validate(self, value):
+        super().validate(value)
+        if value.lower() != "parkour":  # phones start with a capital letter
+            raise forms.ValidationError("Bitte gib hier das Wort „parkour“ ein.")
+
+
 def minor_needs_contact(form, cleaned_data):
     """Minors are usually signed up by a parent; we need to know who to talk to."""
     birthday, contact = cleaned_data.get("birthday"), cleaned_data.get("contact_person")
@@ -21,6 +30,7 @@ class ProbetrainingForm(forms.ModelForm):
     """Public trial request on the interested page."""
 
     confirm = forms.BooleanField()
+    captcha = CaptchaField()
 
     class Meta:
         model = Tester
@@ -219,6 +229,7 @@ class PublicEventForm(forms.Form):
     confirm = forms.BooleanField()  # privacy policy
     confirm_terms = forms.BooleanField()  # conditions of participation
     inform_ok = forms.BooleanField(required=False)
+    captcha = CaptchaField()
 
     class Meta:
         fields = [
@@ -230,7 +241,8 @@ class PublicEventForm(forms.Form):
             "contact",
             "confirm",
             "confirm_terms",
-            "inform_ok"
+            "inform_ok",
+            "captcha",
         ]
 
 

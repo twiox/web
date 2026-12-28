@@ -1,0 +1,10 @@
+{# after a refused form the page starts at the top again: go to the form, so the errors are seen #}
+{% if form.errors %}
+<script>
+    window.addEventListener('load', function () {
+        const form = document.getElementById('{{ form_id }}');
+        const first = form.querySelector('.probe_form__error, p[style*="red"]') || form;
+        first.scrollIntoView({ block: 'center' });
+    });
+</script>
+{% endif %}
