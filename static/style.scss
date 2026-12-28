@@ -3598,6 +3598,44 @@ label.mdc-text-field--filled.mdc-text-field--disabled{
         margin: 0 0 $padding_small 0;
     }
 }
+// public events on phones: the description comes right after the key facts, before contact and sign-up
+@media (max-width: 999.98px){
+    .event_detail_layout--public{
+        .event_detail_aside{
+            display: contents;  // its cards become rows of the layout, so the description fits in between
+            > .session_card{
+                order: 2;
+                &:first-child{
+                    order: 0;
+                }
+            }
+        }
+        .event_detail_main{
+            order: 1;
+        }
+    }
+}
+// public events: the sign-up form in the narrow right column; two fields per row on tablets
+.event_signup{
+    &__fields{
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: $padding_small;
+    }
+    &__confirm{
+        margin-top: $padding_big;
+        .event_actions{
+            justify-content: center;
+        }
+    }
+    .mdc-form-field{
+        display: flex;
+        align-items: flex-start;
+        > div:last-child{
+            padding-top: 8px;  // first line level with the 40px tick-box
+        }
+    }
+}
 .event_detail_main .event_content > :first-child{
     margin-top: 0;
     padding-top: 0;

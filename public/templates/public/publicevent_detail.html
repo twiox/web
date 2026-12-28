@@ -24,75 +24,63 @@
 
 {% endblock %}
 {% block content %}
-<section>
-    <div class="flex_center">
-        <div>
-            <h1 class="hero">{{object.title}}</h1>
-        </div>
+<section class="member_page">
+    <div class="session_header">
+        <h1>{{ object.title }}</h1>
     </div>
-    <div class="flex_center" style="flex-wrap:wrap; justify-content: space-between;" id="container">
-        <div class="trainer_ui">
-            {% if is_board %}
-            <a href="{% url 'public_event_change' object.pk  %}" title="Bearbeiten"><i class="fas fa-pen-square" style="font-size:17px;"></i></a>
-            <a href="{% url 'public_event_delete' object.pk %}" title="Löschen"><i class="far fa-minus-square" style="font-size:17px;"></i></a>
-            {% endif %}
-        </div>
-        <div class="chair_col-20">
-            {% if object.hinweis %}
-            <div class="padding_all_small secondary" style="margin-bottom:10px;">
-                <h2>Hinweis</h2>
-                <p>{{object.hinweis}}</p>
+    <p class="member_panel__hint event_detail_meta">
+        {% if is_board %}<a href="{% url 'public_event_change' object.pk %}" title="Bearbeiten"><i class="fas fa-pen-square"></i></a>{% endif %}
+        {% if is_board %}<a href="{% url 'public_event_delete' object.pk %}" title="Löschen"><i class="far fa-minus-square"></i></a>{% endif %}
+        {% include "members/snippets/event_dates.html" %}{% if object.place %} · {{ object.place }}{% endif %}
+    </p>
+    {% if object.hinweis %}
+        <p class="session_notice_block event_notice"><i class="fas fa-exclamation-triangle"></i> {{ object.hinweis }}</p>
+    {% endif %}
+
+    <div class="event_detail_layout event_detail_layout--public">
+        {# phones show the description after the first card, see .event_detail_layout--public #}
+        <aside class="event_detail_aside">
+            <div class="session_card">
+                <h3>Eckdaten</h3>
+                <table class="data_list">
+                    {% if object.place %}<tr><th>Ort</th><td>{{ object.place }}</td></tr>{% endif %}
+                    <tr><th>Datum</th><td>{% include "members/snippets/event_dates.html" %}</td></tr>
+                    <tr><th>Kosten</th><td>{% if object.base_costs %}{{ object.base_costs|floatformat:2 }} €{% else %}kostenlos{% endif %}</td></tr>
+                    {% if object.deadline and not object.info_only %}
+                    <tr><th>Anmeldung bis</th><td>{{ object.deadline|date:"d.m.Y" }}</td></tr>
+                    {% endif %}
+                </table>
             </div>
-            {% endif %}
-            <div class="padding_all_small primary" style="margin-bottom:10px;">
-                <h2>Eckdaten</h2>
-                <h4><i class="fas fa-map-marker"></i>  {{object.place}}</h4>
-                <h4><i class="fas fa-calendar-day"></i>  {{object.start_date|date:'d.m.Y'}} {% if object.start_date != object.end_date %} - {{object.end_date|date:'d.m.Y'}} {% endif %}</h4>
-                <h4><i class="fas fa-receipt"></i>{% if object.base_costs %}  {{object.base_costs|floatformat:2}} € {% else %}  Kostenlos {% endif %}</h4>
-                {% if object.deadline and not object.info_only %}
-                <h4><i class="fas fa-user-clock"></i>  Anmeldung bis {{object.deadline|date:'d.m.Y'}}</h4>
-                {% endif %}
-            </div>
+
             {% if responsible or can_be_responsible %}
-            <div class="session_card" style="margin-bottom:10px;">
+            <div class="session_card">
                 <h3>Kontakt</h3>
                 {% if responsible %}<p class="member_panel__hint">Bei Fragen zur Veranstaltung meldet euch bei:</p>{% endif %}
                 {% for person in responsible %}
                 {% include "members/snippets/contact_chip.html" with contact=person.contact %}
                 {% endfor %}
                 {% if can_be_responsible %}
-                <form method="POST" action="{% url 'public_event_responsible_toggle' object.slug %}">
-                    {% csrf_token %}
-                    {% if not is_responsible %}<p class="member_panel__hint">Dein Name, dein Foto und deine öffentlichen Kontaktdaten stehen dann für alle sichtbar hier.</p>{% endif %}
-                    <button type="submit" class="table_action" style="white-space:normal;max-width:100%;hyphens:auto;overflow-wrap:anywhere;">{% if is_responsible %}<i class="fas fa-user-minus"></i> Nicht mehr verantwortlich{% else %}<i class="fas fa-user-shield"></i> Als Verantwortliche*r eintragen{% endif %}</button>
-                </form>
+                {% if not is_responsible %}<p class="member_panel__hint">Wenn du dich einträgst, sind dein Name, dein Foto und deine öffentlichen Kontaktdaten hier für alle sichtbar.</p>{% endif %}
+                <div class="event_actions">
+                    <form method="POST" action="{% url 'public_event_responsible_toggle' object.slug %}">
+                        {% csrf_token %}
+                        <button type="submit" class="form_button">
+                            {% if is_responsible %}<i class="fas fa-user-minus"></i> Nicht mehr verantwortlich{% else %}<i class="fas fa-user-shield"></i> Als Verantwortliche*r eintragen{% endif %}
+                        </button>
+                    </form>
+                </div>
                 {% endif %}
             </div>
             {% endif %}
-            {% if event.teilnahmebedingungen or event.datenschutz or event.einverstaendnis %}
-            <h3> Dokumente </h3>
-            <div style="display:flex; flex-direction:column; gap:10px;">
-                {% if event.teilnahmebedingungen %}
-                <a style="text-align: left;" class="download_square" href="{{event.teilnahmebedingungen.url}}" target="_blank"><i class="fas fa-file"></i> Teilnahmebedingungen</a>
-                {% endif %}
-                {% if event.datenschutz %}
-                <a style="text-align: left;" class="download_square" href="{{event.datenschutz.url}}" target="_blank"><i class="fas fa-file"></i> Datenschutzerklärung</a>
-                {% endif %}
-                {% if event.einverstaendnis %}
-                <a style="text-align: left;" class="download_square" href="{{event.einverstaendnis.url}}" target="_blank"><i class="fas fa-file"></i> Einverständniserklärung</a>
-                {% endif %}
-            </div>
-            {% endif %}
-        </div>
-        <div class="chair_col-80">
-            <div class="markdown event_content">{{ object.description_html }}</div>
+
+            <div class="session_card event_signup" id="anmeldung">
+                <h3>Anmeldung</h3>
             {% if object.signup_open %}
             <form  id="event_form" method="POST">
-                <div class="padding_tb_big">
-                    <h1 id="anmeldung"> Anmeldung </h1>
+                <div>
                     {% csrf_token %}
-                    <div style="display:flex;flex-wrap:wrap;">
-                        <div class="chair_col-5">
+                    <div class="event_signup__fields">
+                        <div>
                             {% if form.first_name.errors %}
                             {% for error in form.first_name.errors %}
                                 <p style="color:red;">{{error}}</p>
@@ -106,7 +94,7 @@
                                 <span class="mdc-line-ripple"></span>
                             </label>
                         </div>
-                        <div class="chair_col-5">
+                        <div>
                             {% if form.last_name.errors %}
                             {% for error in form.last_name.errors %}
                                 <p style="color:red;">{{error}}</p>
@@ -120,7 +108,7 @@
                                 <span class="mdc-line-ripple"></span>
                             </label>
                         </div>
-                        <div class="chair_col-5">
+                        <div>
                             {% if form.birthday.errors %}
                             {% for error in form.birthday.errors %}
                                 <p style="color:red;">{{error}}</p>
@@ -134,7 +122,7 @@
                                 <span class="mdc-line-ripple"></span>
                             </label>
                         </div>
-                        <div class="chair_col-5">
+                        <div>
                             {% if form.phone.errors %}
                             {% for error in form.phone.errors %}
                                 <p style="color:red;">{{error}}</p>
@@ -148,7 +136,7 @@
                                 <span class="mdc-line-ripple"></span>
                             </label>
                         </div>
-                        <div class="chair_col-5">
+                        <div>
                             {% if form.email.errors %}
                             {% for error in form.email.errors %}
                                 <p style="color:red;">{{error}}</p>
@@ -161,7 +149,7 @@
                                 <span class="mdc-line-ripple"></span>
                             </label>
                         </div>
-                        <div class="chair_col-5">
+                        <div>
                             {% if form.contact.errors %}
                             {% for error in form.contact.errors %}
                                 <p style="color:red;">{{error}}</p>
@@ -174,13 +162,13 @@
                             </label>
                         </div>
                     </div>
-                    <div class="padding_all_small" style="padding-top:40px;">
-                        <div class="flex_center_vertical tertiary_bg ">
-                            <div class="padding_all_small" style="text-align: center;"> Ich möchte mich verbindlich anmelden.
-                            {% if object.base_costs %}Die Kosten für die Teilnahme betragen <strong>{{object.base_costs|floatformat:2}} €</strong>{% else %}Die Teilnahme ist <strong>kostenlos</strong>.{% endif %}
-                            </div>
-                            <div class="chair_col-5 flex_center_vertical" style="width:100%;align-items: center;">
-                                <div class="flex_center_vertical">
+                    <div class="event_signup__confirm">
+                        <div>
+                            <p>Ich möchte mich verbindlich anmelden.
+                            {% if object.base_costs %}Die Kosten für die Teilnahme betragen <strong>{{object.base_costs|floatformat:2}} €</strong>.{% else %}Die Teilnahme ist <strong>kostenlos</strong>.{% endif %}
+                            </p>
+                            <div>
+                                <div>
                                     <div class="mdc-form-field" style="margin:0px;">
                                         <div class="mdc-checkbox">
                                             <input type="checkbox" class="mdc-checkbox__native-control" id="speicherung" name="confirm" required {% if form.data.confirm %}checked{% endif %}>
@@ -242,8 +230,8 @@
                                     </div>
                                 </div>
                             </div>
-                            <div class="flex_center_vertical">
-                                <div class="flex_center padding_all_big">
+                            <div>
+                                <div class="event_actions">
                                     <button style="cursor:pointer;" type="submit" class="form_button" id="event_button">Anmelden</button>
                                 </div>
                             </div>
@@ -266,12 +254,31 @@
                 </div>
             </form>
             {% else %}
-            <div class="padding_tb_big">
-                <h1 id="anmeldung"> Anmeldung </h1>
-                <p>{% if object.info_only %}Die Anmeldung ist noch nicht geöffnet.{% else %}Die Anmeldung ist vorbei.{% endif %}</p>
+            <div>
+                <p class="member_panel__hint">{% if object.info_only %}Die Anmeldung ist noch nicht geöffnet.{% else %}Die Anmeldung ist vorbei.{% endif %}</p>
             </div>
             {% endif %}
-        </div>
+            </div>
+
+            {% if object.teilnahmebedingungen or object.datenschutz or object.einverstaendnis %}
+            <div class="session_card">
+                <h3>Dokumente</h3>
+                {% if object.teilnahmebedingungen %}<a class="document_link" href="{{ object.teilnahmebedingungen.url }}" target="_blank"><i class="fas fa-file-download"></i> Teilnahmebedingungen</a>{% endif %}
+                {% if object.datenschutz %}<a class="document_link" href="{{ object.datenschutz.url }}" target="_blank"><i class="fas fa-file-download"></i> Datenschutzerklärung</a>{% endif %}
+                {% if object.einverstaendnis %}<a class="document_link" href="{{ object.einverstaendnis.url }}" target="_blank"><i class="fas fa-file-download"></i> Einverständniserklärung</a>{% endif %}
+            </div>
+            {% endif %}
+        </aside>
+
+        <article class="session_card event_detail_main">
+            {% with description=object.description_html %}
+            {% if description %}
+            <div class="markdown event_content">{{ description }}</div>
+            {% else %}
+            <p class="member_panel__hint">Noch keine Beschreibung.</p>
+            {% endif %}
+            {% endwith %}
+        </article>
     </div>
 </section>
 <script>
