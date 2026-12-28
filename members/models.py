@@ -141,6 +141,17 @@ class Document(models.Model):
         self.save()
 
 
+def public_contact(user):
+    """Public photo and contact details: the trainer ones first, else the chairman ones."""
+    trainer, chairman = getattr(user, "trainer", None), getattr(user, "chairman", None)
+    return {
+        "name": f"{user.first_name} {user.last_name}",
+        "image": (trainer or chairman).image_url if (trainer or chairman) else static(PROFILE_PLACEHOLDER),
+        "phone": (trainer and trainer.trainer_telnr) or (chairman and chairman.public_telnr) or "",
+        "email": (trainer and trainer.trainer_email) or (chairman and chairman.public_email) or "",
+    }
+
+
 class MemberParticipant(models.Model):
     user = models.ForeignKey(
         User, on_delete=models.SET_NULL, null=True
@@ -160,14 +171,7 @@ class MemberParticipant(models.Model):
 
     @property
     def contact(self):
-        """Public photo and contact details: the trainer ones first, else the chairman ones."""
-        trainer, chairman = getattr(self.user, "trainer", None), getattr(self.user, "chairman", None)
-        return {
-            "name": f"{self.user.first_name} {self.user.last_name}",
-            "image": (trainer or chairman).image_url if (trainer or chairman) else static(PROFILE_PLACEHOLDER),
-            "phone": (trainer and trainer.trainer_telnr) or (chairman and chairman.public_telnr) or "",
-            "email": (trainer and trainer.trainer_email) or (chairman and chairman.public_email) or "",
-        }
+        return public_contact(self.user)
 
 
 class SignupRules:
@@ -198,7 +202,22 @@ class SignupRules:
         return not self.info_only and not self.deadline_reached
 
 
-class Event(SignupRules, AgeRange):
+class EventDescription:
+    """The description: Editor.js blocks (content) or, from before the editor, Markdown that is only shown.
+    Shared by Event and public.PublicEvent; needs the fields content, description and description_rendered."""
+
+    @property
+    def has_legacy_description(self):
+        return self.content is None and bool(self.description.strip())
+
+    @property
+    def description_html(self):
+        if self.has_legacy_description:
+            return mark_safe(self.description_rendered or "")
+        return render_content(self.content)
+
+
+class Event(SignupRules, EventDescription, AgeRange):
     title = models.CharField("Event-name", max_length=100)
     place = models.CharField(
         "Veranstaltungsort", max_length=200, blank=True, default="Leipzig"
@@ -251,16 +270,6 @@ class Event(SignupRules, AgeRange):
     def has_meeting_coordinates(self):
         return self.meeting_lat is not None and self.meeting_long is not None
 
-    @property
-    def has_legacy_description(self):
-        return self.content is None and bool(self.description.strip())
-
-    @property
-    def description_html(self):
-        if self.has_legacy_description:
-            return mark_safe(self.description_rendered or "")
-        return render_content(self.content)
-
     def __str__(self):
         return f"Event: {self.title}"
 
@@ -277,10 +286,19 @@ class EventAsset(models.Model):
     kind = models.CharField(max_length=5, choices=[(IMAGE, "Bild"), (FILE, "Datei")])
     file = models.FileField(upload_to=event_asset_path)
     name = models.CharField(max_length=200)  # original file name, shown on download links
+    # one of the two, or none until the event is saved
     event = models.ForeignKey(
         Event, on_delete=models.CASCADE, null=True, blank=True, related_name="assets"
     )
+    public_event = models.ForeignKey(
+        "interested.PublicEvent", on_delete=models.CASCADE, null=True, blank=True, related_name="assets"
+    )
     uploaded = models.DateTimeField(auto_now_add=True)
+
+    @classmethod
+    def unassigned(cls):
+        """Uploads that don't belong to an event (yet)."""
+        return cls.objects.filter(event=None, public_event=None)
 
     def shrink_image(self):
         """Scales big photos down; saving again also drops EXIF data like the GPS position."""
@@ -556,6 +574,10 @@ class Chairman(models.Model):
 
     def __str__(self):
         return f"Vorstand: {self.user.first_name} {self.user.last_name}"
+
+    @property
+    def contact(self):
+        return public_contact(self.user)
 
     @property
     def complist(self):

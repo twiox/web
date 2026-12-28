@@ -143,7 +143,44 @@ class SessionForm(MdcFormMixin, forms.ModelForm):
         return super().save(commit)
 
 
-class EventForm(MdcFormMixin, forms.ModelForm):
+class EventContentMixin:
+    """The description written with Editor.js, for the forms of the members' and the public events.
+
+    The form declares the field "content" (a hidden JSONField, filled when the form is sent);
+    asset_owner is the field of EventAsset that links the uploads to the event.
+    """
+
+    asset_owner = "event"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["content"].widget.attrs.pop("class", None)  # not rendered as a text field
+        if self.instance.has_legacy_description:
+            del self.fields["content"]  # the old Markdown text stays as it is
+        self.used_assets = []
+
+    def clean_content(self):
+        # uploads not yet linked to an event, plus the ones of this event
+        assets = EventAsset.unassigned()
+        if self.instance.pk:
+            assets = assets | self.instance.assets.all()
+        content, self.used_assets = clean_content(
+            self.cleaned_data["content"] or {"blocks": []},
+            {asset.file.url: asset for asset in assets},
+        )
+        return content
+
+    def save(self, commit=True):
+        event = super().save(commit)
+        if commit and "content" in self.fields:
+            used = [asset.pk for asset in self.used_assets]
+            EventAsset.objects.filter(pk__in=used).update(**{self.asset_owner: event})
+            for asset in event.assets.exclude(pk__in=used):  # removed from the description
+                asset.delete()
+        return event
+
+
+class EventForm(EventContentMixin, MdcFormMixin, forms.ModelForm):
     start_date = forms.DateTimeField(label="Beginn", widget=date_widget())
     end_date = forms.DateTimeField(label="Ende", widget=date_widget())
     deadline = forms.DateTimeField(label="Anmeldung/Abmeldung bis", widget=date_widget())
@@ -171,22 +208,8 @@ class EventForm(MdcFormMixin, forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["costs"].required = True
-        for name in ["info_only", "ask_ticket", "content"]:
+        for name in ["info_only", "ask_ticket"]:
             self.fields[name].widget.attrs.pop("class", None)  # not rendered as text fields
-        if self.instance.has_legacy_description:
-            del self.fields["content"]  # the old Markdown text stays as it is
-        self.used_assets = []
-
-    def clean_content(self):
-        # uploads not yet linked to an event, plus the ones of this event
-        assets = EventAsset.objects.filter(event=None)
-        if self.instance.pk:
-            assets = assets | self.instance.assets.all()
-        content, self.used_assets = clean_content(
-            self.cleaned_data["content"] or {"blocks": []},
-            {asset.file.url: asset for asset in assets},
-        )
-        return content
 
     def clean(self):
         cleaned_data = super().clean()
@@ -197,15 +220,6 @@ class EventForm(MdcFormMixin, forms.ModelForm):
         if (lat is None) != (long is None) and not self.has_error("meeting_lat") and not self.has_error("meeting_long"):
             self.add_error(None, "Für den Treffpunkt werden Breiten- und Längengrad gebraucht – oder keins von beiden.")
         return cleaned_data
-
-    def save(self, commit=True):
-        event = super().save(commit)
-        if commit and "content" in self.fields:
-            used = [asset.pk for asset in self.used_assets]
-            EventAsset.objects.filter(pk__in=used).update(event=event)
-            for asset in event.assets.exclude(pk__in=used):  # removed from the description
-                asset.delete()
-        return event
 
 
 class EventUpdateParticipantForm(forms.ModelForm):

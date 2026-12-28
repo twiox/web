@@ -53,6 +53,22 @@
                 <h4><i class="fas fa-user-clock"></i>  Anmeldung bis {{object.deadline|date:'d.m.Y'}}</h4>
                 {% endif %}
             </div>
+            {% if responsible or can_be_responsible %}
+            <div class="session_card" style="margin-bottom:10px;">
+                <h3>Kontakt</h3>
+                {% if responsible %}<p class="member_panel__hint">Bei Fragen zur Veranstaltung meldet euch bei:</p>{% endif %}
+                {% for person in responsible %}
+                {% include "members/snippets/contact_chip.html" with contact=person.contact %}
+                {% endfor %}
+                {% if can_be_responsible %}
+                <form method="POST" action="{% url 'public_event_responsible_toggle' object.slug %}">
+                    {% csrf_token %}
+                    {% if not is_responsible %}<p class="member_panel__hint">Dein Name, dein Foto und deine öffentlichen Kontaktdaten stehen dann für alle sichtbar hier.</p>{% endif %}
+                    <button type="submit" class="table_action" style="white-space:normal;max-width:100%;hyphens:auto;overflow-wrap:anywhere;">{% if is_responsible %}<i class="fas fa-user-minus"></i> Nicht mehr verantwortlich{% else %}<i class="fas fa-user-shield"></i> Als Verantwortliche*r eintragen{% endif %}</button>
+                </form>
+                {% endif %}
+            </div>
+            {% endif %}
             {% if event.teilnahmebedingungen or event.datenschutz or event.einverstaendnis %}
             <h3> Dokumente </h3>
             <div style="display:flex; flex-direction:column; gap:10px;">
@@ -69,9 +85,7 @@
             {% endif %}
         </div>
         <div class="chair_col-80">
-            <div class="markdown">
-                {{object.description_rendered|safe}}
-            </div>
+            <div class="markdown event_content">{{ object.description_html }}</div>
             {% if object.signup_open %}
             <form  id="event_form" method="POST">
                 <div class="padding_tb_big">

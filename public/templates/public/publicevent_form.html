@@ -15,7 +15,7 @@
 {% endblock %}
 
 {% block content %}
-<section class="member_page">
+<section class="member_page member_page--editor">
     <div class="member_toolbar">
         <h1>{% if object.pk %}{{ object.title }}{% else %}Neue Veranstaltung{% endif %}</h1>
     </div>
@@ -69,11 +69,19 @@
         </div>
 
         <div class="session_card event_description_card">
-            <h3>Texte</h3>
+            <h3>Beschreibung</h3>
             <div class="member_fields member_fields--wide">
                 {% include "accounts/snippets/field.html" with field=form.capture %}
-                {% include "accounts/snippets/field.html" with field=form.description %}
             </div>
+            {% if form.content %}
+                {% for error in form.content.errors %}<p class="form_error">{{ error }}</p>{% endfor %}
+                <p class="member_panel__hint">Mit + neue Bausteine einfügen: Überschrift, Liste, Zitat, Trennlinie, Bild oder Datei. Text markieren für fett, kursiv oder Links.</p>
+                {{ form.content }}
+                <div id="event_editor" class="event_content event_editor"></div>
+            {% else %}
+                <p class="member_panel__hint">Diese Beschreibung stammt aus dem alten Editor und kann nicht mehr bearbeitet werden.</p>
+                <div class="markdown event_content">{{ object.description_html }}</div>
+            {% endif %}
         </div>
         <button type="submit" class="form_button member_form__submit">Speichern</button>
     </form>
@@ -88,4 +96,7 @@
         event.target.closest('.file_field').querySelector('.file_field__name').textContent = name;
     });
 </script>
+{% if form.content %}
+{% include "members/snippets/event_editor.html" %}
+{% endif %}
 {% endblock %}

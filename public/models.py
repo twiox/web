@@ -2,7 +2,7 @@ from django.db import models
 from PIL import Image
 from django.urls import reverse
 from datetime import datetime
-from members.models import Session, SignupRules, calculate_age
+from members.models import Chairman, EventDescription, Session, SignupRules, calculate_age
 from django.template.defaultfilters import slugify
 import markdown
 
@@ -107,7 +107,7 @@ class Teamer(models.Model):
         ordering = ["priority"]
 
 
-class PublicEvent(SignupRules, models.Model):
+class PublicEvent(SignupRules, EventDescription, models.Model):
 
     title = models.CharField("Event-name", max_length=100)
     slug = models.SlugField(unique=True, blank=True, null=True)
@@ -116,8 +116,11 @@ class PublicEvent(SignupRules, models.Model):
     thumbnail_high = models.ImageField("Thumbnail Portrait format", upload_to="PublicEvents/Images/Headers",blank=True, null=True)
     place = models.CharField("Veranstaltungsort", max_length=200, blank=True, default="Leipzig")
     capture =  models.TextField("Kurzbeschreibung", blank=True, null=True)
+    # Markdown from before the editor; still shown, but no longer editable
     description = models.TextField("Beschreibung", blank=True)
     description_rendered = models.TextField(blank=True, null=True)
+    # Editor.js blocks, see members/event_content.py
+    content = models.JSONField("Beschreibung", blank=True, null=True)
     deadline = models.DateTimeField("Anmeldung/Abmeldung bis", default= datetime(2020, 11, 14, 1, 54, 52, 799289))
     start_date = models.DateTimeField("Datum Beginn", default= datetime(2020, 11, 14, 1, 54, 52, 799289))
     end_date = models.DateTimeField("Datum Ende", default= datetime(2020, 11, 14, 1, 54, 52, 799289))
@@ -129,6 +132,9 @@ class PublicEvent(SignupRules, models.Model):
     teilnahmebedingungen = models.FileField("Teilnahmebedingungen", upload_to=f"PublicEvents/Docs/",null=True,blank=True)
     datenschutz = models.FileField("Datenschutzerklärung",upload_to=f"PublicEvents/Docs/",null=True,blank=True)
     einverstaendnis = models.FileField("Einverständnis",upload_to=f"PublicEvents/Docs/",null=True,blank=True)
+
+    # board members in charge of the event, shown as contact on its page
+    responsible = models.ManyToManyField(Chairman, verbose_name="Verantwortlich", blank=True, related_name="public_events")
 
     #if we query over events, we want the most recent one firsthand
     class Meta:

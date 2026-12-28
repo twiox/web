@@ -1,5 +1,6 @@
 from django import forms
 from accounts.forms import MdcFormMixin, date_widget
+from members.forms import EventContentMixin
 from members.models import calculate_age
 from members.models import Session
 from trainer.models import TrainingSessionParticipant
@@ -157,12 +158,16 @@ TrialDateFormSet = forms.inlineformset_factory(
 )
 
 
-class PublicEventEditForm(MdcFormMixin, forms.ModelForm):
+class PublicEventEditForm(EventContentMixin, MdcFormMixin, forms.ModelForm):
     """The board creates and edits a public event (PublicEventForm is the sign-up)."""
 
     start_date = forms.DateTimeField(label="Beginn", widget=date_widget())
     end_date = forms.DateTimeField(label="Ende", widget=date_widget())
     deadline = forms.DateTimeField(label="Anmeldung bis", widget=date_widget())
+    # filled with the Editor.js output when the form is sent
+    content = forms.JSONField(required=False, widget=forms.HiddenInput)
+
+    asset_owner = "public_event"
 
     IMAGES = ["header_picture", "thumbnail_long", "thumbnail_high"]
     DOCUMENTS = ["teilnahmebedingungen", "datenschutz", "einverstaendnis"]
@@ -172,7 +177,7 @@ class PublicEventEditForm(MdcFormMixin, forms.ModelForm):
         fields = [
             "title", "place", "base_costs", "hinweis", "info_only", "start_date", "end_date", "deadline",
             "header_picture", "thumbnail_long", "thumbnail_high", "teilnahmebedingungen", "datenschutz", "einverstaendnis",
-            "capture", "description",
+            "capture", "content",
         ]
         labels = {
             "title": "Titel",
@@ -183,7 +188,6 @@ class PublicEventEditForm(MdcFormMixin, forms.ModelForm):
             "thumbnail_long": "Vorschaubild Querformat",
             "thumbnail_high": "Vorschaubild Hochformat",
             "einverstaendnis": "Einverständniserklärung",
-            "description": "Beschreibung (Markdown)",
         }
 
     def __init__(self, *args, **kwargs):

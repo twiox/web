@@ -37,7 +37,7 @@ from .trials import (
     finished_testers, group_attendance, is_photo, upcoming_trial_dates, weekday_matches,
 )
 from members.breadcrumbs import trail, with_von
-from members.roles import BoardRequiredMixin, PrivilegedRequiredMixin, board_required, is_board, is_privileged, json_privileged_required, json_role_required, privileged_required
+from members.roles import BoardRequiredMixin, PrivilegedRequiredMixin, board_required, is_board, is_chairman, is_privileged, json_privileged_required, json_role_required, privileged_required
 
 logger = logging.getLogger(__name__)
 
@@ -601,6 +601,12 @@ class PublicEventView(DetailView):
         context["chairmen"] = Chairman.objects.filter(
             active=True, show__contains="interested_xdream"
         )
+        responsible = list(self.object.responsible.filter(active=True).select_related("user__trainer", "user__chairman").order_by("user__first_name"))
+        context.update(
+            responsible=responsible,
+            can_be_responsible=is_chairman(self.request.user) and not self.object.is_past_due,
+            is_responsible=any(person.user_id == self.request.user.pk for person in responsible),
+        )
         return context
 
     def post(self, request, *args, **kwargs):
@@ -640,6 +646,24 @@ class PublicEventView(DetailView):
                 "Du bist angemeldet, aber die Bestätigungs-E-Mail konnte nicht gesendet werden. Bitte melde dich beim Vorstand.",
             )
         return redirect(event)
+
+
+@login_required
+@require_POST
+def public_event_responsible_toggle(request, event_slug):
+    """Board members sign in as the person in charge of a public event, or step back."""
+    event = get_object_or_404(PublicEvent, slug=event_slug)
+    if not is_chairman(request.user) or event.is_past_due:
+        raise PermissionDenied
+    chairman = request.user.chairman
+    if event.responsible.filter(pk=chairman.pk).exists():
+        event.responsible.remove(chairman)
+        text = "Du bist nicht mehr als verantwortliche Person eingetragen"
+    else:
+        event.responsible.add(chairman)
+        text = "Du bist als verantwortliche Person eingetragen"
+    messages.add_message(request, messages.SUCCESS, text)
+    return redirect(event)
 
 
 def is_signed_up(event, data):

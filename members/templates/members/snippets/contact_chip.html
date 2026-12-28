@@ -1,0 +1,9 @@
+{# contact: see members.models.public_contact #}
+<div class="trainer_chip">
+    <img src="{{ contact.image }}" alt="">
+    <div>
+        <p>{{ contact.name }}</p>
+        {% if contact.phone %}<a href="tel:{{ contact.phone }}" title="{{ contact.phone }}"><i class="fas fa-phone"></i></a>{% endif %}
+        {% if contact.email %}<a href="mailto:{{ contact.email }}" title="{{ contact.email }}"><i class="far fa-envelope"></i></a>{% endif %}
+    </div>
+</div>

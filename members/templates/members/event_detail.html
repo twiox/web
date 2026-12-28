@@ -80,16 +80,7 @@
                 <h3>Kontakt</h3>
                 <p class="member_panel__hint">Bei Fragen zur Veranstaltung meldet euch bei:</p>
                 {% for person in responsible %}
-                {% with contact=person.contact %}
-                <div class="trainer_chip">
-                    <img src="{{ contact.image }}" alt="">
-                    <div>
-                        <p>{{ contact.name }}</p>
-                        {% if contact.phone %}<a href="tel:{{ contact.phone }}" title="{{ contact.phone }}"><i class="fas fa-phone"></i></a>{% endif %}
-                        {% if contact.email %}<a href="mailto:{{ contact.email }}" title="{{ contact.email }}"><i class="far fa-envelope"></i></a>{% endif %}
-                    </div>
-                </div>
-                {% endwith %}
+                {% include "members/snippets/contact_chip.html" with contact=person.contact %}
                 {% endfor %}
             </div>
             {% endif %}

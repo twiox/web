@@ -295,7 +295,7 @@ def event_asset_upload(request, kind):
     if kind == EventAsset.IMAGE:
         asset.shrink_image()
     # uploads that never made it into a saved event
-    for orphan in EventAsset.objects.filter(event=None, uploaded__lt=datetime.now() - timedelta(days=1)):
+    for orphan in EventAsset.unassigned().filter(uploaded__lt=datetime.now() - timedelta(days=1)):
         orphan.delete()
 
     file = {"url": asset.file.url}
