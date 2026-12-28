@@ -2779,6 +2779,10 @@ footer{
     }
 }
 // public trial sign-up: below the notes field
+// two fields with hints of different length: level at the top
+.probe_form__top{
+    align-self: start;
+}
 .probe_notes_hint{
     margin: 4px 0 0 0;
     color: grey;

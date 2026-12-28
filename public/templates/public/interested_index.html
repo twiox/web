@@ -232,7 +232,7 @@
                                             <span class="mdc-line-ripple"></span>
                                         </label>
                                     </div>
-                                    <div class="probe_form__wide">
+                                    <div class="probe_form__top">
                                         {% for error in form.notes.errors %}<p class="probe_form__error">{{ error }}</p>{% endfor %}
                                         <label class="mdc-text-field mdc-text-field--filled notes">
                                             <span class="mdc-text-field__ripple"></span>
@@ -243,7 +243,7 @@
                                         {# we do not want health data: tell the trainers in person instead #}
                                         <p class="probe_notes_hint">Bitte keine Gesundheitsdaten (z.&nbsp;B. Verletzungen oder Krankheiten). Was für das Training wichtig ist, kannst du später direkt mit den Trainer*innen absprechen</p>
                                     </div>
-                                    <div class="probe_form__wide">
+                                    <div class="probe_form__top">
                                         {% for error in form.captcha.errors %}<p class="probe_form__error">{{ error }}</p>{% endfor %}
                                         <label class="mdc-text-field mdc-text-field--filled captcha">
                                             <span class="mdc-text-field__ripple"></span>
@@ -251,7 +251,7 @@
                                             <span class="mdc-floating-label" id="captcha-label">Captcha</span>
                                             <span class="mdc-line-ripple"></span>
                                         </label>
-                                        <span>bitte hier 'parkour' einfügen</span>
+                                        <p class="probe_notes_hint">bitte hier 'parkour' einfügen</p>
                                     </div>
                                     <div class="probe_form__wide">
                                         {% for error in form.confirm.errors %}<p class="probe_form__error">{{ error }}</p>{% endfor %}
