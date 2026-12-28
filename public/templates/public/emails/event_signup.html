@@ -1,0 +1,39 @@
+{# to the participant and the board (TO_EMAIL): confirmation of a sign-up for a public event #}
+<p>Hallo {{ participant.first_name }} {{ participant.last_name }},</p>
+
+<p>vielen Dank für deine Anmeldung auf unserer Website!</p>
+
+<ul>
+    <li>Veranstaltung: <strong>{{ event.title }}</strong></li>
+    <li>Ort: {{ event.place }}</li>
+    <li>Datum: {% include "members/snippets/event_dates.html" with object=event %}</li>
+</ul>
+
+<p>Wir haben von dir die folgenden Daten übermittelt bekommen:</p>
+
+<ul>
+    <li>Name: {{ participant.first_name }} {{ participant.last_name }}</li>
+    <li>Geburtsdatum: {{ participant.birthday|date:"d.m.Y" }}</li>
+    <li>E-Mail: {{ participant.email }}</li>
+    {% if participant.phone %}<li>Telefon: {{ participant.phone }}</li>{% endif %}
+    {% if participant.contact %}<li>Stadt/Gruppe: {{ participant.contact }}</li>{% endif %}
+</ul>
+
+{% if participant.invoice %}
+<p>Die Teilnahme kostet <strong>{{ participant.invoice|floatformat:2 }} €</strong>. Bitte überweise das Geld innerhalb der nächsten 14 Tage auf unser Vereinskonto bei der Deutschen Skatbank:</p>
+
+<ul>
+    <li>IBAN: DE67 8306 5408 0004 9710 60</li>
+    <li>BIC: GENODEF1SLR</li>
+    <li>Verwendungszweck: {{ reference }}</li>
+</ul>
+{% else %}
+<p>Die Teilnahme ist kostenlos.</p>
+{% endif %}
+
+<p>Sollten Informationen nicht korrekt sein, dann gib uns gerne Bescheid – antworte einfach auf diese E-Mail. Ansonsten melden wir uns demnächst mit weiteren Informationen.</p>
+
+<p>Sportliche Grüße<br>
+Twio X e.V.</p>
+
+{% include "members/emails/_footer.html" %}

@@ -1,0 +1,79 @@
+{% extends "members/base.html" %}
+{# the board's overview of all public events, also past ones; built like members/event_list.html #}
+{% block navbar2 %}
+<div class="navbar primary_bg padding_all_small" style="margin-top:2px;">
+    <a class="more_info_button float_left" style="font-size: 1.1rem;" href="{% url 'chairman_index' %}">Vorstand</a>
+    <a class="float_left"> > </a>
+    <a class="float_left strong" style="font-size: 1.1rem; color:white;">Öffentliche Veranstaltungen</a>
+</div>
+{% endblock %}
+
+{% block content %}
+<section class="member_page">
+    <div class="member_toolbar">
+        <h1>Öffentliche Veranstaltungen</h1>
+        <input class="searchbar" id="event_search" type="search" placeholder="Suche nach Name, Ort …">
+        <a href="{% url 'public_event_add' %}" class="table_action table_action--primary"><i class="far fa-plus-square"></i> Neue Veranstaltung</a>
+    </div>
+
+    {% if object_list %}
+    <div class="member_table_wrapper tertiary_bg">
+        <table class="member_table member_table--static event_table">
+            <thead>
+                <tr>
+                    <th>Datum</th>
+                    <th>Name</th>
+                    <th>Ort</th>
+                    <th>Kosten</th>
+                    <th>Anmeldungen</th>
+                    <th>Status</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for event in object_list %}
+                <tr>
+                    <td>{% with object=event %}{% include "members/snippets/event_dates.html" %}{% endwith %}</td>
+                    <td><a href="{% url 'public_event' event.slug %}">{{ event.title }}</a></td>
+                    <td>{{ event.place }}</td>
+                    <td>{% if event.base_costs %}{{ event.base_costs|floatformat:"-2" }} €{% else %}kostenlos{% endif %}</td>
+                    <td>
+                        <a href="{% url 'event_participant_list' event.slug %}" title="Teilnehmende und Zahlungen">
+                            {{ event.registered }}{% if event.registered and event.base_costs %} <small class="event_table__payed{% if event.payed >= event.registered %} event_table__payed--done{% else %} event_table__payed--open{% endif %}">({{ event.payed }} bezahlt)</small>{% endif %}
+                        </a>
+                    </td>
+                    <td class="event_table__status">
+                        {% if event.is_past_due %}vorbei
+                        {% elif event.info_only %}Ankündigung
+                        {% elif event.deadline_reached %}Anmeldung geschlossen
+                        {% elif event.deadline %}offen bis {{ event.deadline|date:"d.m." }}
+                        {% else %}offen{% endif %}
+                    </td>
+                    <td class="table_actions">
+                        <a href="{% url 'public_event' event.slug %}" title="Ansehen"><i class="far fa-eye"></i></a>
+                        <a href="{% url 'public_event_change' event.pk %}" title="Bearbeiten"><i class="fas fa-pen-square"></i></a>
+                        <a href="{% url 'public_event_delete' event.pk %}" title="Löschen"><i class="far fa-minus-square"></i></a>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="member_panel__hint">Noch keine Veranstaltungen.</p>
+    {% endif %}
+    <p id="event_no_results" class="member_panel__hint" hidden>Keine Treffer.</p>
+</section>
+
+<script>
+    document.getElementById('event_search').addEventListener('input', event => {
+        const value = event.target.value.trim().toLowerCase();
+        let visible = 0;
+        document.querySelectorAll('.event_table tbody tr').forEach(row => {
+            row.hidden = !row.textContent.toLowerCase().includes(value);
+            if (!row.hidden) visible++;
+        });
+        document.getElementById('event_no_results').hidden = value === '' || visible > 0;
+    });
+</script>
+{% endblock %}

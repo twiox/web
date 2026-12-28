@@ -52,6 +52,11 @@ interested_urlpatterns = [
         views.EventParticipantUpdateView.as_view(),
         name="eventparticipant_change",
     ),
+    path(
+        "events/participants/<int:pk>/feld",
+        views.event_participant_update_field,
+        name="eventparticipant_update_field",
+    ),
 ]
 
 # included at the site root (twio_web/urls.py)

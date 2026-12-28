@@ -1,3 +1,4 @@
+import logging
 from collections import Counter
 
 from django.shortcuts import render, get_object_or_404, redirect
@@ -16,11 +17,12 @@ from django.views.generic import (
 )
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.db.models import Count, F
-from django.core.mail import EmailMessage
+from django.db import transaction
+from django.db.models import Count, F, Q
+from django.core.mail import EmailMessage, get_connection
 from django.template.loader import render_to_string
 from django.conf import settings
-from .forms import OrganizerForm, ProbetrainingForm, PublicEventForm, TeamerForm, TesterForm, TrialDateFormSet, TrialGroupForm
+from .forms import OrganizerForm, ProbetrainingForm, PublicEventEditForm, PublicEventForm, TeamerForm, TesterForm, TrialDateFormSet, TrialGroupForm
 from members.models import Chairman, Trainer
 from members.mailing import EmailForm, email_page, html_email, recipient, reply_addresses, send_form, trainer_copies
 from .models import (
@@ -35,7 +37,9 @@ from .trials import (
     finished_testers, group_attendance, is_photo, upcoming_trial_dates, weekday_matches,
 )
 from members.breadcrumbs import trail, with_von
-from members.roles import BoardRequiredMixin, PrivilegedRequiredMixin, board_required, is_board, is_privileged, json_privileged_required, privileged_required
+from members.roles import BoardRequiredMixin, PrivilegedRequiredMixin, board_required, is_board, is_privileged, json_privileged_required, json_role_required, privileged_required
+
+logger = logging.getLogger(__name__)
 
 
 def interested_index(request):
@@ -563,8 +567,25 @@ class TeamerDeleteView(LoginRequiredMixin, BoardRequiredMixin, DeleteView):
 
 class PublicEventCreateView(LoginRequiredMixin, BoardRequiredMixin, CreateView):
     model = PublicEvent
-    fields = "__all__"
+    form_class = PublicEventEditForm
     template_name = "public/publicevent_form.html"
+
+    def form_valid(self, form):
+        messages.add_message(self.request, messages.SUCCESS, "Veranstaltung erstellt")
+        return super().form_valid(form)
+
+
+class PublicEventListView(LoginRequiredMixin, BoardRequiredMixin, ListView):
+    """All public events for the board, also past ones, newest first."""
+
+    model = PublicEvent
+    template_name = "public/publicevent_list.html"
+
+    def get_queryset(self):
+        return PublicEvent.objects.annotate(
+            registered=Count("eventparticipant"),
+            payed=Count("eventparticipant", filter=Q(eventparticipant__payed=True)),
+        ).order_by("-start_date")
 
 
 class PublicEventView(DetailView):
@@ -575,66 +596,84 @@ class PublicEventView(DetailView):
     form_class = PublicEventForm
 
     def get_context_data(self, **kwargs):
-        context = super(PublicEventView, self).get_context_data(**kwargs)
-        context["event"] = self.get_object()
+        context = super().get_context_data(**kwargs)
+        context["event"] = self.object
         context["chairmen"] = Chairman.objects.filter(
             active=True, show__contains="interested_xdream"
         )
-
         return context
 
     def post(self, request, *args, **kwargs):
+        """Sign-up without an account. Ends with a redirect, so reloading the page doesn't send it again."""
+        self.object = event = self.get_object()
+        if not event.signup_open:  # e.g. the page was still open when the deadline passed
+            messages.add_message(request, messages.ERROR, "Die Anmeldung ist nicht geöffnet")
+            return redirect(event)
         form = PublicEventForm(request.POST)
-        event = self.get_object()
-        self.object = event
-        context = super(PublicEventView, self).get_context_data(**kwargs)
+        if not form.is_valid():
+            return self.render_to_response(self.get_context_data(form=form))
 
-        if form.is_valid():
-
-            participant = EventParticipant(
-                event=event,
-                first_name=form.cleaned_data.get("first_name"),
-                last_name=form.cleaned_data.get("last_name"),
-                birthday=form.cleaned_data.get("birthday"),
-                email=form.cleaned_data.get("email"),
-                phone=form.cleaned_data.get("phone", ""),
-                contact=form.cleaned_data.get("contact", ""),
-                invoice=float(event.base_costs),
-                inform_ok = form.cleaned_data.get("inform_ok", False),
-                notes="",
-            )
-
-            participant.save()
-            mail_subject = f"Twio X e.V. | {event.title}: Anmeldebestätigung {participant.first_name} {participant.last_name}"
-            message = render_to_string(
-                "public/public_event_confirmation_email.html",
-                {
-                    "first_name": participant.first_name,
-                    "last_name": participant.last_name,
-                    "birthdate": participant.birthday,
-                    "email": participant.email,
-                    "telnr": participant.phone,
-                    "title": event.title,
-                    "start_date": event.start_date,
-                    "end_date": event.end_date,
-                    "contact": participant.contact,
-                    "costs": participant.invoice,
-                    "id": participant.id,
-                    "event": event.title.replace(" ", "-"),
-                },
-            )
-            email = EmailMessage(mail_subject, message, to=[settings.TO_EMAIL, participant.email])
-            email.send()
-
-            messages.add_message(
-                request, messages.SUCCESS, "Du hast dich erfolgreich angemeldet"
-            )
-            context["form"] = PublicEventForm
-            return self.render_to_response(context=context)
-
+        data = form.cleaned_data
+        with transaction.atomic():  # takes the write lock, so a double click can't get past the check
+            if is_signed_up(event, data):
+                participant = None
+            else:
+                participant = EventParticipant.objects.create(
+                    event=event,
+                    first_name=data["first_name"],
+                    last_name=data["last_name"],
+                    birthday=data["birthday"],
+                    email=data["email"],
+                    phone=data["phone"],
+                    contact=data["contact"],
+                    invoice=event.base_costs or 0,
+                    inform_ok=data["inform_ok"],
+                    notes="",
+                )
+        if participant is None:
+            messages.add_message(request, messages.INFO, "Du bist für diese Veranstaltung schon angemeldet")
+        elif send_signup_confirmation(participant):
+            messages.add_message(request, messages.SUCCESS, "Du hast dich erfolgreich angemeldet")
         else:
-            context["form"] = form
-            return self.render_to_response(context=context)
+            messages.add_message(
+                request, messages.WARNING,
+                "Du bist angemeldet, aber die Bestätigungs-E-Mail konnte nicht gesendet werden. Bitte melde dich beim Vorstand.",
+            )
+        return redirect(event)
+
+
+def is_signed_up(event, data):
+    """Same name, birthday and e-mail (case and spaces ignored); siblings can share a parent's address."""
+    def key(*values):
+        return [" ".join(value.casefold().split()) for value in values]
+
+    new = key(data["first_name"], data["last_name"], data["email"])
+    return any(
+        key(p.first_name, p.last_name, p.email) == new
+        for p in EventParticipant.objects.filter(event=event, birthday__date=data["birthday"])
+    )
+
+
+def send_signup_confirmation(participant):
+    """To the participant and the board. False if it could not be sent; the sign-up is valid anyway."""
+    event = participant.event
+    context = {
+        "participant": participant,
+        "event": event,
+        "reference": f"{event.title.replace(' ', '-')}/Anmeldung: {participant.first_name} {participant.last_name}",
+    }
+    email = html_email(
+        f"Twio X e.V. | {event.title}: Anmeldebestätigung {participant.first_name} {participant.last_name}",
+        "public/emails/event_signup.html", context, [settings.TO_EMAIL, participant.email], reply_to=[settings.TO_EMAIL],
+    )
+    try:
+        # the visitor is waiting: give up on a mail server that doesn't answer
+        email.connection = get_connection(timeout=10)
+        email.send()
+    except Exception:
+        logger.exception("confirmation for public event sign-up %s failed", participant.pk)
+        return False
+    return True
 
 
 @login_required
@@ -647,6 +686,20 @@ def event_participant_list_view(request, event_slug):
         "public/eventparticipant_list.html",
         {"object_list": object_list, "event": event},
     )
+
+
+@login_required
+@json_role_required(is_board)
+@require_POST
+def event_participant_update_field(request, pk):
+    """List of registrations: paid and notes, saved right away."""
+    participant = get_object_or_404(EventParticipant, pk=pk)
+    field, value = request.POST.get("field"), request.POST.get("value", "")
+    if field not in ("payed", "notes"):
+        return JsonResponse({"success": False}, status=400)
+    setattr(participant, field, value.strip() if field == "notes" else value == "true")
+    participant.save(update_fields=[field])
+    return JsonResponse({"success": True})
 
 
 PUBLIC_EVENT_EMAIL_GREETING = "Liebe Teilnehmende,"
@@ -732,7 +785,7 @@ class PublicEventDeleteView(LoginRequiredMixin, BoardRequiredMixin, DeleteView):
 class PublicEventUpdateView(LoginRequiredMixin, BoardRequiredMixin, UpdateView):
     template_name = "public/publicevent_form.html"
     model = PublicEvent
-    fields = "__all__"
+    form_class = PublicEventEditForm
 
     def form_valid(self, form):
         messages.add_message(self.request, messages.SUCCESS, "Veranstaltung erfolgreich geändert")

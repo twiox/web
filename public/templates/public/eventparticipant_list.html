@@ -1,83 +1,128 @@
 {% extends "members/base.html" %}
-{% block navbar2 %} 
+{# registrations of a public event; looks like members/event_organisation.html #}
+{% block navbar2 %}
 <div class="navbar primary_bg padding_all_small" style="margin-top:2px;">
-    <a class="more_info_button float_left" style="font-size: 1.1rem;" href="{% url 'interested_index' %}#Events">
-        Interessierte </a>
+    <a class="more_info_button float_left" style="font-size: 1.1rem;" href="{% url 'interested_index' %}#Events">Interessierte</a>
     <a class="float_left"> > </a>
-    <a class="more_info_button float_left" style="font-size: 1.1rem;" href="{% url 'public_event' event.slug %}"> {{event.title}} </a>
-    <a class="float_left"> > </a> 
-    <a class="float_left strong" style="font-size: 1.1rem; color:white;"> Anmeldungen </a>
+    <a class="more_info_button float_left" style="font-size: 1.1rem;" href="{% url 'public_event' event.slug %}">{{ event.title }}</a>
+    <a class="float_left"> > </a>
+    <a class="float_left strong" style="font-size: 1.1rem; color:white;">Anmeldungen</a>
 </div>
 {% endblock %}
 
-{%block content %}
-<section>
-    <h1>Alle Anmeldungen</h1>
-    <div>
-        <div>
-            <div class="padding_all_big tertiary_bg side_scroll">
-                <table style="width: 100%;">
-                    <thead>
-                        <tr>
-                            <th nowrap="nowrap"><h5>Nr</h5></th>
-                            <th nowrap="nowrap"><h5> - </h5></th>
-                            <th nowrap="nowrap"><h5> - </h5></th>
-                            <th nowrap="nowrap"><h5>Vorname</h5></th>
-                            <th nowrap="nowrap"><h5>Nachname</h5></th>
-                            <th nowrap="nowrap"><h5>Geb.-Datum</h5></th>
-                            <th nowrap="nowrap"><h5>E-Mail-Adresse</h5></th>
-                            <th nowrap="nowrap"><h5>Telefonnummer</h5></th>
-                            <th nowrap="nowrap"><h5>Kontaktwunsch</h5></th>
-                            <th nowrap="nowrap"><h5>Rechnung</h5></th>
-                            <th nowrap="nowrap"><h5>Rechnungsnummer</h5></th>
-                            <th nowrap="nowrap"><h5>Bezahlt</h5></th>
-                            <th nowrap="nowrap"><h5>Werbeerlaubnis</h5></th>
-                            <th nowrap="nowrap"><h5>Notizen</h5></th>
-                        </tr>
-                    </thead>
-                    <tbody id="table_body">
-                    {% for participant in object_list %}
-                        <tr class="{% cycle 'odd' 'even' %} table_row" id="{{forloop.counter}}_row">
-                            <td nowrap="nowrap" class="counter"> {{forloop.counter}}</td>
-                            <td nowrap="nowrap">
-                                <a href="{% url 'eventparticipant_change' participant.id %}" title="Bearbeiten">
-                                    <i class="fas fa-pen-square" style="font-size:17px;"></i>
-                                </a>
-                            </td>
-                            <td nowrap="nowrap">
-                                <a href="{% url 'eventparticipant_remove' participant.id %}" title="Löschen">
-                                    <i class="far fa-minus-square" style="font-size:17px;"></i>
-                                </a>
-                            </td>
-                            <td nowrap="nowrap">{{participant.first_name}}</td>
-                            <td nowrap="nowrap">{{participant.last_name}}</td>
-                            <td nowrap="nowrap">{{participant.birthday|date:'d.m.Y'}}</td>
-                            <td nowrap="nowrap">{{participant.email}}</td>
-                            <td nowrap="nowrap">{{participant.phone}}</td>
-                            <td nowrap="nowrap">{{participant.contact}}</td>
-                            <td nowrap="nowrap">{{participant.invoice}} €</td>
-                            <td nowrap="nowrap">Anmeldung/{{event.title|slugify}}/{{participant.id}}</td>
-                            <td nowrap="nowrap" id="{{forloop.counter}}_payed">{%if participant.payed %}Jawoll{%else%}Nope{%endif%}</td>
-                            <td nowrap="nowrap">{%if participant.inform_ok %}Jawoll{%else%}Nope{%endif%}</td>
-                            <td nowrap="nowrap">{%if participant.notes %} {{participant.notes}} {%else%} - {%endif%}</td>
-                        </tr>
-                    {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
+{% block content %}
+<section class="member_page">
+    {% csrf_token %}
+    <div class="member_toolbar">
+        <h1>Alle Anmeldungen</h1>
+        <a class="table_action table_action--primary" href="{% url 'public_event_email' event.slug %}"><i class="far fa-envelope"></i> E-Mail an alle</a>
     </div>
-    <br>
-    <p><a class="table_action table_action--primary" href="{% url 'public_event_email' event.slug %}"><i class="far fa-envelope"></i> E-Mail an alle</a></p>
+    <p class="member_panel__hint orga_summary">
+        {% include "members/snippets/event_dates.html" with object=event %} · {{ event.place }} · <strong>{{ object_list|length }}</strong> angemeldet
+    </p>
+
+    <div class="member_table_wrapper tertiary_bg">
+        <table class="member_table member_table--static orga_table">
+            <thead>
+                <tr>
+                    <th>Nr</th>
+                    <th>Name</th>
+                    <th>Geburtsdatum</th>
+                    <th>Kontakt</th>
+                    <th>Kosten</th>
+                    <th>Bezahlt</th>
+                    <th>Notizen</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody id="participant_rows">
+            {% for participant in object_list %}
+                <tr data-update-url="{% url 'eventparticipant_update_field' participant.pk %}">
+                    <td>{{ forloop.counter }}</td>
+                    <td>{{ participant.last_name }}, {{ participant.first_name }}</td>
+                    <td>{{ participant.birthday|date:"d.m.Y" }}</td>
+                    <td>
+                        <button type="button" class="table_action orga_table__contact" data-contact
+                                data-name="{{ participant.first_name }} {{ participant.last_name }}"
+                                data-email="{{ participant.email }}" data-phone="{{ participant.phone|default:'' }}"
+                                data-city="{{ participant.contact|default:'' }}"
+                                data-reference="Anmeldung/{{ event.title|slugify }}/{{ participant.pk }}"
+                                data-inform="{{ participant.inform_ok|yesno:'ja,nein' }}"
+                                title="Kontaktdaten" aria-label="Kontaktdaten"><i class="far fa-address-card"></i></button>
+                    </td>
+                    <td>{% if participant.invoice %}{{ participant.invoice|floatformat:"-2" }} €{% else %}kostenlos{% endif %}</td>
+                    <td>
+                        {% if participant.invoice or participant.payed %}
+                        <input class="field_update" type="checkbox" {% if participant.payed %}checked{% endif %}
+                               data-field="payed" aria-label="Bezahlt" autocomplete="off" style="margin:0;">
+                        {% else %}–{% endif %}
+                    </td>
+                    <td style="width:100%;">
+                        <input class="field_update orga_table__notes" type="text" value="{{ participant.notes|default:'' }}"
+                               data-field="notes" aria-label="Notizen" placeholder="Notiz …" autocomplete="off">
+                    </td>
+                    <td class="orga_table__actions">
+                        <a href="{% url 'eventparticipant_change' participant.pk %}" title="Bearbeiten"><i class="fas fa-pen-square"></i></a>
+                        <a href="{% url 'eventparticipant_remove' participant.pk %}" title="Löschen"><i class="far fa-minus-square"></i></a>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="8">Noch keine Anmeldungen.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {# the details of one participant, from the button in their row #}
+    <dialog class="confirm_dialog confirm_dialog--info" id="contact_dialog">
+        <h3><i class="far fa-address-card"></i> <span id="contact_name"></span></h3>
+        <dl class="contact_details">
+            <dt>E-Mail</dt><dd id="contact_email"></dd>
+            <dt>Telefon</dt><dd id="contact_phone"></dd>
+            <dt>Stadt/Gruppe</dt><dd id="contact_city"></dd>
+            <dt>Rechnungsnummer</dt><dd id="contact_reference"></dd>
+            <dt>Werbeerlaubnis</dt><dd id="contact_inform"></dd>
+        </dl>
+        <div class="confirm_dialog__actions">
+            <button type="button" class="table_action" data-close>Schließen</button>
+        </div>
+    </dialog>
 </section>
+
 <script>
-    $(document).ready(function(){
-        $(".table_row:visible").each(function(index, value){
-            console.log("test")
-            if($("#"+index+"_payed").text() == "Jawoll"){
-                $("#"+index+"_row").css("background-color",'DarkGreen');
-            }
-        });            
+(function () {
+    const dialog = document.getElementById('contact_dialog');
+    // e-mail and phone as links, "–" when missing
+    const fill = (id, value, href) => {
+        const target = document.getElementById(id);
+        target.replaceChildren();
+        if (!value) return target.textContent = '–';
+        target.append(href ? Object.assign(document.createElement('a'), { href: href + value, textContent: value }) : value);
+    };
+    document.getElementById('participant_rows').addEventListener('click', event => {
+        const button = event.target.closest('[data-contact]');
+        if (!button) return;
+        document.getElementById('contact_name').textContent = button.dataset.name;
+        fill('contact_email', button.dataset.email, 'mailto:');
+        fill('contact_phone', button.dataset.phone, 'tel:');
+        ['city', 'reference', 'inform'].forEach(name => fill(`contact_${name}`, button.dataset[name]));
+        dialog.showModal();
     });
+    // paid and notes are saved right away; the box goes back to its old state if that fails, a note stays typed in
+    document.getElementById('participant_rows').addEventListener('change', async event => {
+        const input = event.target.closest('.field_update');
+        if (!input) return;
+        const isCheckbox = input.type === 'checkbox';
+        const body = new FormData();
+        body.append('field', input.dataset.field);
+        body.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+        body.append('value', isCheckbox ? input.checked : input.value);
+        const response = await fetch(input.closest('tr').dataset.updateUrl, { method: 'POST', body }).catch(() => null);
+        if (!response?.ok && isCheckbox) input.checked = !input.checked;
+        snackbar.labelText = response?.ok ? 'Gespeichert' : 'Konnte nicht gespeichert werden';
+        snackbar.open();
+    });
+    dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
+})();
 </script>
 {% endblock %}

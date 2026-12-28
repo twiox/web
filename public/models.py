@@ -1,8 +1,8 @@
 from django.db import models
 from PIL import Image
 from django.urls import reverse
-from datetime import datetime, timedelta
-from members.models import Session, calculate_age
+from datetime import datetime
+from members.models import Session, SignupRules, calculate_age
 from django.template.defaultfilters import slugify
 import markdown
 
@@ -107,7 +107,7 @@ class Teamer(models.Model):
         ordering = ["priority"]
 
 
-class PublicEvent(models.Model):
+class PublicEvent(SignupRules, models.Model):
 
     title = models.CharField("Event-name", max_length=100)
     slug = models.SlugField(unique=True, blank=True, null=True)
@@ -122,7 +122,8 @@ class PublicEvent(models.Model):
     start_date = models.DateTimeField("Datum Beginn", default= datetime(2020, 11, 14, 1, 54, 52, 799289))
     end_date = models.DateTimeField("Datum Ende", default= datetime(2020, 11, 14, 1, 54, 52, 799289))
     hinweis = models.CharField("Hinweis", blank=True, max_length=50)
-    base_costs = models.FloatField("Kosten", blank=True, null=True)
+    # 0 or empty: free
+    base_costs = models.DecimalField("Kosten", blank=True, null=True, max_digits=8, decimal_places=2)
     info_only = models.BooleanField("Nur Ankündigung?",default=False)
 
     teilnahmebedingungen = models.FileField("Teilnahmebedingungen", upload_to=f"PublicEvents/Docs/",null=True,blank=True)
@@ -134,21 +135,23 @@ class PublicEvent(models.Model):
         ordering = ["start_date"]
 
     def save(self, *args, **kwargs):
-        self.slug = self.slug or slugify(self.title)
+        self.slug = self.slug or self.new_slug()
         self.description_rendered = markdown.markdown(self.description)
         super().save(*args, **kwargs)
 
 
+    def new_slug(self):
+        """From the title, with a number if another event has it already ("jam", "jam-2", …). It is only
+        set once: renaming the event keeps its links working."""
+        base = slugify(self.title)[:45].strip("-") or "event"
+        slug, number = base, 2
+        while PublicEvent.objects.filter(slug=slug).exists():
+            slug, number = f"{base}-{number}", number + 1
+        return slug
+
     #This we need to return the url on creating a new event
     def get_absolute_url(self):
         return reverse('public_event', kwargs={"event_slug": self.slug})
-
-    @property
-    def is_past_due(self):
-        return datetime.now().replace(tzinfo=None) > self.end_date.replace(tzinfo=None) + timedelta(days=3)
-    @property
-    def deadline_reached(self):
-        return datetime.now().replace(tzinfo=None) > self.deadline.replace(tzinfo=None)
 
     def __str__(self):
         return f"PublicEvent: {self.title}"
@@ -163,7 +166,7 @@ class EventParticipant(models.Model):
     email = models.CharField("Emailadresse", max_length=300)
     phone = models.CharField("Telefonnummer",max_length=30,blank=True,null=True)
     contact = models.CharField("Kontaktmöglichkeit", max_length=200, blank=True,null=True) #for the journey. Dropdown in UI
-    invoice = models.FloatField("Kosten", blank=True, null=True)
+    invoice = models.DecimalField("Kosten", blank=True, null=True, max_digits=8, decimal_places=2)
     payed = models.BooleanField("Bezahlt", default=False)
     inform_ok = models.BooleanField("Email für Werbung verwenden", default=False)
     notes = models.TextField("Notizen", blank=True, null=True)

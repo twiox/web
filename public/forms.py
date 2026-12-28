@@ -3,7 +3,7 @@ from accounts.forms import MdcFormMixin, date_widget
 from members.models import calculate_age
 from members.models import Session
 from trainer.models import TrainingSessionParticipant
-from .models import Teamer, Tester, TrialDate, TrialGroup
+from .models import PublicEvent, Teamer, Tester, TrialDate, TrialGroup
 
 # the choices of the trial sign-up form on the interested page
 SEX_CHOICES = [("weiblich", "weiblich"), ("männlich", "männlich"), ("divers", "divers"), ("keine Angabe", "keine Angabe")]
@@ -157,6 +157,54 @@ TrialDateFormSet = forms.inlineformset_factory(
 )
 
 
+class PublicEventEditForm(MdcFormMixin, forms.ModelForm):
+    """The board creates and edits a public event (PublicEventForm is the sign-up)."""
+
+    start_date = forms.DateTimeField(label="Beginn", widget=date_widget())
+    end_date = forms.DateTimeField(label="Ende", widget=date_widget())
+    deadline = forms.DateTimeField(label="Anmeldung bis", widget=date_widget())
+
+    IMAGES = ["header_picture", "thumbnail_long", "thumbnail_high"]
+    DOCUMENTS = ["teilnahmebedingungen", "datenschutz", "einverstaendnis"]
+
+    class Meta:
+        model = PublicEvent
+        fields = [
+            "title", "place", "base_costs", "hinweis", "info_only", "start_date", "end_date", "deadline",
+            "header_picture", "thumbnail_long", "thumbnail_high", "teilnahmebedingungen", "datenschutz", "einverstaendnis",
+            "capture", "description",
+        ]
+        labels = {
+            "title": "Titel",
+            "base_costs": "Kosten in € (0 = kostenlos)",
+            "hinweis": "Warnhinweis",
+            "info_only": "Nur Ankündigung",
+            "header_picture": "Titelbild",
+            "thumbnail_long": "Vorschaubild Querformat",
+            "thumbnail_high": "Vorschaubild Hochformat",
+            "einverstaendnis": "Einverständniserklärung",
+            "description": "Beschreibung (Markdown)",
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # the previews are optional in the model, but the page for Interessierte needs them
+        for name in ["place", "base_costs", *self.IMAGES]:
+            self.fields[name].required = True
+        self.fields["capture"].widget.attrs["rows"] = 3
+        self.fields["info_only"].widget.attrs.pop("class", None)  # rendered as a chip
+        for name in self.IMAGES + self.DOCUMENTS:  # plain file inputs, opened by the "Datei wählen" button
+            self.fields[name].widget = forms.FileInput(attrs={"hidden": True, **({"accept": "image/*"} if name in self.IMAGES else {})})
+            self.fields[name].widget.is_required = False  # a hidden input can't show the browser's message
+
+    def clean(self):
+        cleaned_data = super().clean()
+        start, end = cleaned_data.get("start_date"), cleaned_data.get("end_date")
+        if start and end and end < start:
+            self.add_error("end_date", "Das Ende liegt vor dem Beginn.")
+        return cleaned_data
+
+
 class PublicEventForm(forms.Form):
     # user-data
     first_name = forms.CharField()
@@ -165,8 +213,8 @@ class PublicEventForm(forms.Form):
     email = forms.EmailField()
     phone = forms.CharField(required=False)
     contact = forms.CharField(required=False)
-    costs = forms.CharField(required=False)
-    confirm = forms.BooleanField()
+    confirm = forms.BooleanField()  # privacy policy
+    confirm_terms = forms.BooleanField()  # conditions of participation
     inform_ok = forms.BooleanField(required=False)
 
     class Meta:
@@ -177,8 +225,8 @@ class PublicEventForm(forms.Form):
             "email",
             "phone",
             "contact",
-            "costs",
             "confirm",
+            "confirm_terms",
             "inform_ok"
         ]
 

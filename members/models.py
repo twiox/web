@@ -170,7 +170,35 @@ class MemberParticipant(models.Model):
         }
 
 
-class Event(AgeRange):
+class SignupRules:
+    """When an event is over and when people can sign up; shared by Event and public.PublicEvent.
+
+    Needs the fields deadline, end_date and info_only.
+    """
+
+    @property
+    def is_past_due(self):
+        if self.end_date is None:  # some old events have none
+            return False
+        return datetime.now().replace(tzinfo=None) > self.end_date.replace(
+            tzinfo=None
+        ) + timedelta(days=3)
+
+    @property
+    def deadline_reached(self):
+        """The deadline is stored as midnight; its day still counts."""
+        if self.deadline is None:  # some old events have none
+            return False
+        return datetime.now().replace(tzinfo=None) > self.deadline.replace(
+            tzinfo=None
+        ) + timedelta(days=1)
+
+    @property
+    def signup_open(self):
+        return not self.info_only and not self.deadline_reached
+
+
+class Event(SignupRules, AgeRange):
     title = models.CharField("Event-name", max_length=100)
     place = models.CharField(
         "Veranstaltungsort", max_length=200, blank=True, default="Leipzig"
@@ -208,22 +236,6 @@ class Event(AgeRange):
     def participant_users(self):
         q = MemberParticipant.objects.filter(Q(event=self) & Q(storno=False))
         return list([part.user for part in q])
-
-    @property
-    def is_past_due(self):
-        if self.end_date is None:  # some old events have none
-            return False
-        return datetime.now().replace(tzinfo=None) > self.end_date.replace(
-            tzinfo=None
-        ) + timedelta(days=3)
-
-    @property
-    def deadline_reached(self):
-        if self.deadline is None:  # some old events have none
-            return False
-        return datetime.now().replace(tzinfo=None) > self.deadline.replace(
-            tzinfo=None
-        ) + timedelta(days=1)
 
     @property
     def multiple_days(self):

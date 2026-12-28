@@ -48,7 +48,10 @@
                 <h2>Eckdaten</h2>
                 <h4><i class="fas fa-map-marker"></i>  {{object.place}}</h4>
                 <h4><i class="fas fa-calendar-day"></i>  {{object.start_date|date:'d.m.Y'}} {% if object.start_date != object.end_date %} - {{object.end_date|date:'d.m.Y'}} {% endif %}</h4>
-                <h4><i class="fas fa-receipt"></i>{% if object.base_costs == 0 %}  Konstenlos {% else %}  {{object.base_costs|floatformat:2}} € {% endif %}</h4>
+                <h4><i class="fas fa-receipt"></i>{% if object.base_costs %}  {{object.base_costs|floatformat:2}} € {% else %}  Kostenlos {% endif %}</h4>
+                {% if object.deadline and not object.info_only %}
+                <h4><i class="fas fa-user-clock"></i>  Anmeldung bis {{object.deadline|date:'d.m.Y'}}</h4>
+                {% endif %}
             </div>
             {% if event.teilnahmebedingungen or event.datenschutz or event.einverstaendnis %}
             <h3> Dokumente </h3>
@@ -69,8 +72,8 @@
             <div class="markdown">
                 {{object.description_rendered|safe}}
             </div>
+            {% if object.signup_open %}
             <form  id="event_form" method="POST">
-                {% if not event.info_only %}
                 <div class="padding_tb_big">
                     <h1 id="anmeldung"> Anmeldung </h1>
                     {% csrf_token %}
@@ -145,29 +148,28 @@
                             </label>
                         </div>
                         <div class="chair_col-5">
-                            {% if form.email.errors %}
-                            {% for error in form.email.errors %}
+                            {% if form.contact.errors %}
+                            {% for error in form.contact.errors %}
                                 <p style="color:red;">{{error}}</p>
                             {% endfor %}
                             {% endif %}
                             <label class="mdc-text-field mdc-text-field--filled contact">
-                                <input type="text" class="mdc-text-field__input" aria-labelledby="contact-label" name="contact" placeholder="Leipzig">
+                                <input type="text" class="mdc-text-field__input" aria-labelledby="contact-label" name="contact" placeholder="Leipzig" value="{{form.data.contact}}">
                                 <span class="mdc-floating-label" id="contact">Stadt/Gruppe</span>
                                 <span class="mdc-line-ripple"></span>
                             </label>
                         </div>
                     </div>
-                    <input id="real_costs" type="text" hidden name="costs">
                     <div class="padding_all_small" style="padding-top:40px;">
                         <div class="flex_center_vertical tertiary_bg ">
-                            <div class="padding_all_small" style="text-align: center;"> Ich möchte mich verbindlich anmelden. Die Kosten für
-                            die Teilnahme betragen <strong id="kosten"></strong> <strong> € </strong>
+                            <div class="padding_all_small" style="text-align: center;"> Ich möchte mich verbindlich anmelden.
+                            {% if object.base_costs %}Die Kosten für die Teilnahme betragen <strong>{{object.base_costs|floatformat:2}} €</strong>{% else %}Die Teilnahme ist <strong>kostenlos</strong>.{% endif %}
                             </div>
                             <div class="chair_col-5 flex_center_vertical" style="width:100%;align-items: center;">
                                 <div class="flex_center_vertical">
                                     <div class="mdc-form-field" style="margin:0px;">
                                         <div class="mdc-checkbox">
-                                            <input type="checkbox" class="mdc-checkbox__native-control" id="speicherung" name="confirm" required>
+                                            <input type="checkbox" class="mdc-checkbox__native-control" id="speicherung" name="confirm" required {% if form.data.confirm %}checked{% endif %}>
                                             <div class="mdc-checkbox__background">
                                                 <svg class="mdc-checkbox__checkmark" viewBox="0 0 24 24">
                                                 <path class="mdc-checkbox__checkmark-path" fill="none" stroke="white" d="M1.73,12.91 8.1,19.28 22.79,4.59"></path>
@@ -188,7 +190,7 @@
                                     </div>
                                     <div class="mdc-form-field" style="margin:0px;">
                                         <div class="mdc-checkbox">
-                                        <input type="checkbox" class="mdc-checkbox__native-control" id="speicherung2" name="confirm" required>
+                                        <input type="checkbox" class="mdc-checkbox__native-control" id="speicherung2" name="confirm_terms" required {% if form.data.confirm_terms %}checked{% endif %}>
                                         <div class="mdc-checkbox__background">
                                             <svg class="mdc-checkbox__checkmark" viewBox="0 0 24 24">
                                             <path class="mdc-checkbox__checkmark-path" fill="none" stroke="white" d="M1.73,12.91 8.1,19.28 22.79,4.59"></path>
@@ -201,8 +203,8 @@
                                         <div>Ich stimme den {% if event.teilnahmebedingungen %} <a class="more_info_button" style="padding:0px" href="{{event.teilnahmebedingungen.url}}">Teilnahmebedingungen</a>
                                              {% else %}Teilnahmebedingungen {% endif %} zu*</div>
                                         </label>
-                                        {% if form.confirm.errors %}
-                                        {% for error in form.confirm.errors %}
+                                        {% if form.confirm_terms.errors %}
+                                        {% for error in form.confirm_terms.errors %}
                                             <p style="color:red;">{{error}}</p>
                                         {% endfor %}
                                         {% endif %}
@@ -210,7 +212,7 @@
                                     </div>
                                     <div class="mdc-form-field" style="margin:0px;">
                                         <div class="mdc-checkbox">
-                                        <input type="checkbox" class="mdc-checkbox__native-control" id="inform_ok" name="inform_ok" checked>
+                                        <input type="checkbox" class="mdc-checkbox__native-control" id="inform_ok" name="inform_ok" {% if form.data.inform_ok %}checked{% endif %}>
                                         <div class="mdc-checkbox__background">
                                             <svg class="mdc-checkbox__checkmark" viewBox="0 0 24 24">
                                             <path class="mdc-checkbox__checkmark-path" fill="none" stroke="white" d="M1.73,12.91 8.1,19.28 22.79,4.59"></path>
@@ -232,25 +234,28 @@
                                 </div>
                             </div>
                             <script>
-                                $(document).ready(function(){
-                                    $("#event_button").click(function(){
-                                        $(event_form).submit()
-
-                                        $(this).html('<i class="fas fa-spinner fa-pulse"></i>');
-                                        $(this).attr("disabled","")
-                                        setTimeout(function(){
-                                            $("#event_button").html("Anmelden");
-                                            $("#event_button").attr("disabled",false)
-                                        }, 3000);
-                                        });
-                                    });
+                                // "submit" only fires once the browser has checked the required fields
+                                document.getElementById('event_form').addEventListener('submit', function () {
+                                    const button = document.getElementById('event_button');
+                                    button.innerHTML = '<i class="fas fa-spinner fa-pulse"></i>';
+                                    button.disabled = true;
+                                });
+                                // coming back with the browser's back button: usable again
+                                window.addEventListener('pageshow', function () {
+                                    const button = document.getElementById('event_button');
+                                    button.textContent = 'Anmelden';
+                                    button.disabled = false;
+                                });
                             </script>
                         </div>
                     </div>
-                </form>
-            </div>
+                </div>
+            </form>
             {% else %}
-            <p>Anmeldung nicht geöffnet</p>
+            <div class="padding_tb_big">
+                <h1 id="anmeldung"> Anmeldung </h1>
+                <p>{% if object.info_only %}Die Anmeldung ist noch nicht geöffnet.{% else %}Die Anmeldung ist vorbei.{% endif %}</p>
+            </div>
             {% endif %}
         </div>
     </div>
@@ -258,8 +263,6 @@
 <script>
     $(document).ready(function(){
         $('input[name="birthday"]').mask('09.09.0099', {placeholder: "__.__.____"});
-        $("#kosten").html("{{event.base_costs|floatformat:2}}")
-        $("#real_costs").attr("value", (parseFloat("{{event.base_costs|floatformat:2}}".replace(',', '.'))).toFixed(2))
     });
 </script>
 <script>

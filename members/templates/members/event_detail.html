@@ -124,9 +124,9 @@
                         <p class="member_panel__hint">Die Anmeldung ist vorbei.</p>
                     {% endif %}
                 {% endif %}
-                {% if can_be_responsible or not object.info_only and not object.deadline_reached %}
+                {% if can_be_responsible or object.signup_open %}
                 <div class="event_actions">
-                    {% if not object.info_only and not object.deadline_reached %}
+                    {% if object.signup_open %}
                         {% if is_participant %}
                         <a class="form_button_sec" href="{% url 'event_unparticipate' object.id %}">Abmelden</a>
                         {% else %}

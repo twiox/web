@@ -39,6 +39,7 @@ board_urlpatterns = [
     path("verwaltung/probetraining/gruppen/<int:pk>/archivieren/", public_views.trial_group_archive, name="trial_group_archive"),
     path("verwaltung/probetraining/gruppen/<int:pk>/email/", public_views.trial_group_email, name="trial_group_email"),
     path("verwaltung/events/", member_views.EventListView.as_view(),name="event_list"),
+    path("verwaltung/oeffentliche-events/", public_views.PublicEventListView.as_view(), name="public_event_list"),
     path("verwaltung/email/", views.board_email, name="board_email"),
     path("ajax/mitglieder/detail_form/<int:pk>", views.member_detail_form,name="get_member_detail_form"),
     path("ajax/mitglieder/detail_form/<int:pk>/update", views.member_detail_update,name="member_detail_form_update"),

@@ -2606,6 +2606,19 @@ footer{
     flex-direction: column;
     gap: $padding_small;
 }
+// form of the public events: also fits narrow phones
+.public_event_form{
+    .event_form_columns{
+        grid-template-columns: repeat(auto-fit, minmax(unquote("min(340px, 100%)"), 1fr));
+    }
+    .file_field{
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        &__label{
+            hyphens: auto;
+            overflow-wrap: anywhere;
+        }
+    }
+}
 .meeting_point_map{
     // about as tall as the three cards on the left
     height: 360px;

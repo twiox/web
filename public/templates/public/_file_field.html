@@ -1,0 +1,12 @@
+{# one upload of the event form: the current file, a button and the name of the newly chosen file #}
+<div class="file_field">
+    {% for error in field.errors %}<p class="form_error">{{ error }}</p>{% endfor %}
+    <span class="file_field__label">{{ field.label }}</span>
+    {% if field.initial %}
+        <a class="more_info_button" href="{{ field.initial.url }}" target="_blank">ansehen</a>
+    {% else %}
+        <span class="member_panel__hint">fehlt</span>
+    {% endif %}
+    <label class="table_action">Datei wählen {{ field }}</label>
+    <span class="file_field__name"></span>
+</div>
