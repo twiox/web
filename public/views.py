@@ -855,8 +855,7 @@ def organizers_index(request):
 
 
 def landing_page(request):
-    public_events = [x for x in PublicEvent.objects.all() if not x.is_past_due]
-    return render(request, "public/landing.html", {"public_events": public_events})
+    return render(request, "public/landing.html")
 
 
 def impressum_page(request):
