@@ -452,6 +452,38 @@ class QualificationSelfCreateView(QualificationCreateView):
         return self.request.user.trainer
 
 
+class QualificationUpdateView(LoginRequiredMixin, BoardRequiredMixin, SuccessMessageMixin, UpdateView):
+    """The board edits any qualification; without a new file the certificate stays."""
+
+    model = Qualification
+    form_class = QualificationForm
+    template_name = "trainer/qualification_form.html"
+    success_url = reverse_lazy("trainer_list")
+    success_message = "Weiterbildung gespeichert"
+    parent_trail = "vorstand/trainerliste"
+
+    def get_context_data(self, **kwargs):
+        return {
+            **super().get_context_data(**kwargs),
+            **trail(self.request, self.parent_trail, "Weiterbildung bearbeiten", fixed=True),
+            "trainer": self.object.trainer,
+        }
+
+
+class QualificationSelfUpdateView(QualificationUpdateView):
+    """Trainers edit their own, from "Meine Daten"."""
+
+    success_url = reverse_lazy("trainer_data")
+    parent_trail = "trainer/daten"
+
+    # replaces the board check of the parent class
+    def test_func(self):
+        return is_trainer(self.request.user)
+
+    def get_queryset(self):
+        return self.request.user.trainer.qualifications.all()  # only their own
+
+
 class QualificationDeleteView(LoginRequiredMixin, BoardRequiredMixin, SuccessMessageMixin, DeleteView):
     model = Qualification
     http_method_names = ["post"]  # the page asks before sending

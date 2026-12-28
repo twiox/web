@@ -387,6 +387,12 @@ class Qualification(models.Model):
         verbose_name_plural = "Weiterbildungen"
         ordering = ["-date"]
 
+    def save(self, *args, **kwargs):
+        old = Qualification.objects.filter(pk=self.pk).first() if self.pk else None
+        super().save(*args, **kwargs)
+        if old and old.certificate and old.certificate.name != self.certificate.name:
+            old.certificate.delete(save=False)  # replaced by a new file
+
     def __str__(self):
         return f"{self.name} ({self.date:%d.%m.%Y})"
 

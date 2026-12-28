@@ -161,6 +161,8 @@ class QualificationForm(MdcFormMixin, forms.ModelForm):
     def clean_certificate(self):
         # the media folder is served from our domain, so look into the file and not only at its name
         certificate = self.cleaned_data["certificate"]
+        if "certificate" not in self.changed_data:
+            return certificate  # editing: the stored file stays
         if certificate.size > CERTIFICATE_MAX_MB * 1024 * 1024:
             raise forms.ValidationError(f"Die Datei ist größer als {CERTIFICATE_MAX_MB} MB.")
         is_pdf = certificate.read(5) == b"%PDF-"

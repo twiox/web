@@ -1,27 +1,33 @@
 {% extends "members/base.html" %}
-{# a new qualification with its certificate; for the board (any trainer) and trainers (their own) #}
+{# a new or existing qualification with its certificate; for the board (any trainer) and trainers (their own) #}
 {% block navbar2 %}
 {% include "members/snippets/breadcrumbs.html" %}
 {% endblock %}
 {% block content %}
 <section class="member_page">
     <div class="member_toolbar">
-        <h1>Neue Weiterbildung: {{ trainer.user.get_full_name }}</h1>
+        <h1>{% if form.instance.pk %}Weiterbildung bearbeiten{% else %}Neue Weiterbildung{% endif %}: {{ trainer.user.get_full_name }}</h1>
     </div>
 
     <form method="POST" enctype="multipart/form-data" class="trainer_form">
         {% csrf_token %}
         {% for error in form.non_field_errors %}<p class="form_error">{{ error }}</p>{% endfor %}
         <div class="session_card">
-            <div class="member_fields">
-                {% include "accounts/snippets/field.html" with field=form.name %}
+            <div class="member_fields qualification_fields">
+                <div class="qualification_fields__name">
+                    {% include "accounts/snippets/field.html" with field=form.name %}
+                </div>
                 {% include "accounts/snippets/field.html" with field=form.date %}
                 {% include "accounts/snippets/field.html" with field=form.credits %}
             </div>
             <div class="file_field">
                 {% for error in form.certificate.errors %}<p class="form_error">{{ error }}</p>{% endfor %}
                 <span class="file_field__label">Zertifikat</span>
-                <span class="member_panel__hint">PDF, höchstens 10 MB</span>
+                {# initial: the stored file, also when the form comes back with errors #}
+                <span>
+                    {% if form.certificate.initial %}<a class="more_info_button" href="{{ form.certificate.initial.url }}" target="_blank">ansehen</a>{% endif %}
+                    <span class="member_panel__hint">PDF, höchstens 10 MB{% if form.certificate.initial %}; ohne neue Datei bleibt die bisherige{% endif %}</span>
+                </span>
                 <label class="table_action">
                     Datei wählen
                     <input type="file" name="{{ form.certificate.html_name }}" accept=".pdf,application/pdf" hidden>

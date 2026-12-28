@@ -12,6 +12,7 @@
         <a class="more_info_button" href="{{ qualification.certificate.url }}" target="_blank" title="Zertifikat öffnen">{{ qualification.name }}</a>
         <span>{{ qualification.credits|floatformat:"-2" }} LE</span>
         {% if is_board %}
+        <a href="{% url 'qualification_update' qualification.pk %}" title="Bearbeiten"><i class="fas fa-pen-square"></i></a>
         <form method="POST" action="{% url 'qualification_delete' qualification.pk %}"
               onsubmit="return confirm('Weiterbildung und Zertifikat wirklich löschen?');">
             {% csrf_token %}

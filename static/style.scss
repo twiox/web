@@ -2011,6 +2011,15 @@ footer{
 .member_table td.qualification_name{
     white-space: normal;
 }
+// form: the name on its own row, date and LE share the next one
+.member_fields.qualification_fields{
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: $padding_big;
+    margin-bottom: $padding_small;
+    .qualification_fields__name{
+        grid-column: 1 / -1;
+    }
+}
 .qualification_header{
     display: flex;
     flex-wrap: wrap;

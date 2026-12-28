@@ -19,6 +19,7 @@ board_urlpatterns = [
     path('trainer/ändere/<int:pk>', trainer_views.TrainerUpdateView.as_view(),name="trainer_update_form"),
     path('trainer/<int:pk>/entfernen/', trainer_views.TrainerDeleteView.as_view(), name="trainer_delete"),
     path("trainer/<int:pk>/qualifikationen/neu/", trainer_views.QualificationCreateView.as_view(), name="qualification_create"),
+    path("trainer/qualifikationen/<int:pk>/bearbeiten/", trainer_views.QualificationUpdateView.as_view(), name="qualification_update"),
     path("trainer/qualifikationen/<int:pk>/loeschen/", trainer_views.QualificationDeleteView.as_view(), name="qualification_delete"),
     path("verwaltung/probetraining/", public_views.TesterIndexView.as_view(), name="tester_index"),
     path("verwaltung/probetraining/liste/", public_views.TesterListView.as_view(), name="tester_list"),

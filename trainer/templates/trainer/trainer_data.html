@@ -76,6 +76,7 @@
                             <td>{{ qualification.credits|floatformat:"-2" }}</td>
                             <td><a class="more_info_button" href="{{ qualification.certificate.url }}" target="_blank">PDF</a></td>
                             <td class="table_actions">
+                                <a href="{% url 'qualification_self_update' qualification.pk %}" title="Bearbeiten"><i class="fas fa-pen-square"></i></a>
                                 <form method="POST" action="{% url 'qualification_self_delete' qualification.pk %}"
                                       onsubmit="return confirm('Weiterbildung und Zertifikat wirklich löschen?');">
                                     {% csrf_token %}
