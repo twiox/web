@@ -151,19 +151,25 @@
             {% endif %}
         </aside>
 
-        <article class="session_card event_detail_main">
+        <div class="event_detail_main event_detail_main--stack">
             {% with public_description=object.public_description_html description=object.description_html %}
             {% if public_description %}
-            <div class="markdown event_content">{{ public_description }}</div>
+            <article class="session_card">
+                <div class="markdown event_content">{{ public_description }}</div>
+            </article>
             {% endif %}
-            {% if description %}
-            {% if public_description %}<h3 class="event_member_info">Für Mitglieder</h3>{% endif %}
-            <div class="markdown event_content">{{ description }}</div>
-            {% elif not public_description %}
-            <p class="member_panel__hint">Noch keine Beschreibung.</p>
+            {% if description or not public_description %}
+            <article class="session_card">
+                {% if public_description %}<h3>Für Mitglieder</h3>{% endif %}
+                {% if description %}
+                <div class="markdown event_content">{{ description }}</div>
+                {% else %}
+                <p class="member_panel__hint">Noch keine Beschreibung.</p>
+                {% endif %}
+            </article>
             {% endif %}
             {% endwith %}
-        </article>
+        </div>
     </div>
     {% csrf_token %}
 </section>

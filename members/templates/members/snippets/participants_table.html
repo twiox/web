@@ -1,0 +1,85 @@
+{# participants of a member event or a public event; expects rows (members/linked_events.py) and show_ticket. #}
+{# Fixed column widths, so the two tables of linked events line up. Works with participants_script.html #}
+<div class="member_table_wrapper tertiary_bg">
+    <table class="member_table member_table--static orga_table orga_table--fixed">
+        <colgroup>
+            <col style="width:50px"><col style="width:34%"><col style="width:65px"><col style="width:85px"><col style="width:85px">
+            {% if show_ticket %}<col style="width:75px">{% endif %}
+            <col><col style="width:85px">
+        </colgroup>
+        <thead>
+            <tr>
+                <th title="Eingecheckt">Da</th>
+                <th>Name</th>
+                <th>Alter</th>
+                <th>Kontakt</th>
+                <th>Bezahlt</th>
+                {% if show_ticket %}<th>Ticket</th>{% endif %}
+                <th>Notizen</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody class="participant_rows">
+        {% for row in rows %}
+            {# the contact details are only in the dialog, but still found by the search #}
+            <tr class="participant_row{% if row.storno %} orga_table__storno{% endif %}" data-url="{{ row.url }}" {% if not row.external %}data-member="{{ row.pk }}"{% endif %}
+                data-search="{% for label, value, link in row.contact %}{% if link %}{{ value|default:'' }} {% endif %}{% endfor %}">
+                <td class="orga_table__check">
+                    {% if not row.storno %}
+                    <input class="field_update" type="checkbox" {% if row.checked_in %}checked{% endif %} data-field="checked_in" aria-label="Eingecheckt" autocomplete="off">
+                    {% endif %}
+                </td>
+                <td class="orga_table__name">
+                    {{ row.name }}
+                    {% if row.responsible %}<span class="orga_table__badge orga_table__badge--responsible">verantwortlich</span>{% endif %}
+                    {% if row.likely_member %}<span class="orga_table__badge">vermutlich Mitglied</span>{% endif %}
+                    {% if row.storno %}<span class="orga_table__badge">storniert</span>{% endif %}
+                </td>
+                <td title="{{ row.birthday|date:'d.m.Y' }}">{{ row.age|default_if_none:"–" }}</td>
+                <td>
+                    {% if row.contact %}
+                    <button type="button" class="table_action orga_table__contact" data-contact data-name="{{ row.call_name }}" title="Kontaktdaten" aria-label="Kontaktdaten"><i class="far fa-address-card"></i></button>
+                    <template>
+                        {% for label, value, link in row.contact %}
+                        <dt>{{ label }}</dt><dd>{% if value and link %}<a href="{{ link }}{{ value }}">{{ value }}</a>{% else %}{{ value|default:"–" }}{% endif %}</dd>
+                        {% endfor %}
+                    </template>
+                    {% else %}–{% endif %}
+                </td>
+                <td class="orga_table__check">
+                    <input class="field_update" type="checkbox" {% if row.payed %}checked{% endif %} data-field="payed" aria-label="Bezahlt" autocomplete="off">
+                </td>
+                {% if show_ticket %}
+                <td class="orga_table__check">
+                    {% if row.external %}–{% else %}
+                    <input class="field_update" type="checkbox" {% if row.has_ticket %}checked{% endif %} data-field="has_ticket" aria-label="Deutschlandticket" autocomplete="off">
+                    {% endif %}
+                </td>
+                {% endif %}
+                <td>
+                    <input class="field_update orga_table__notes" type="text" value="{{ row.notes }}" data-field="notes" aria-label="Notizen" placeholder="Notiz …" autocomplete="off">
+                </td>
+                {% if row.external %}
+                <td class="orga_table__actions">
+                    {% if row.can_edit %}
+                    <a class="icon_button" href="{% url 'eventparticipant_change' row.pk %}" title="Bearbeiten"><i class="fas fa-pen-square"></i></a>
+                    <a class="icon_button" href="{% url 'eventparticipant_remove' row.pk %}" title="Löschen"><i class="far fa-trash-alt"></i></a>
+                    {% endif %}
+                </td>
+                {% else %}
+                <td class="orga_table__actions" data-action-url="{% url 'event_participant_action' row.pk %}" data-name="{{ row.call_name }}">
+                    {% if row.storno %}
+                    <button type="button" class="icon_button" data-action="restore" title="Wiederherstellen"><i class="fas fa-undo"></i></button>
+                    {% else %}
+                    <button type="button" class="icon_button" data-action="cancel" title="Stornieren"><i class="fas fa-user-times"></i></button>
+                    {% endif %}
+                    <button type="button" class="icon_button" data-action="delete" title="Löschen"><i class="far fa-trash-alt"></i></button>
+                </td>
+                {% endif %}
+            </tr>
+        {% empty %}
+            <tr><td colspan="8">Noch keine Anmeldungen.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>

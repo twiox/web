@@ -32,6 +32,7 @@ interested_urlpatterns = [
         name="event_participant_list",
     ),
     path("events/<slug:event_slug>/verantwortlich", views.public_event_responsible_toggle, name="public_event_responsible_toggle"),
+    path("events/<slug:event_slug>/checkin", views.public_event_checkin, name="public_event_checkin"),
     path("events/<slug:event_slug>/email", views.public_event_email, name="public_event_email"),
     path(
         "events/<int:pk>/löschen",

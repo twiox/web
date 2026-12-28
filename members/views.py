@@ -13,7 +13,7 @@ from django.views.generic import (
     DeleteView,
 )
 from .event_dashboard import event_dashboard
-from .linked_events import external_rows
+from .linked_events import checkin_context, participant_context
 from .mailing import EmailForm, email_page, recipient, reply_addresses, send_form, user_addresses
 from .roles import BoardRequiredMixin, PrivilegedRequiredMixin, board_required, privileged_required, is_board, is_chairman, is_privileged, is_trainer
 from .models import (
@@ -474,29 +474,15 @@ class EventOrgaView(LoginRequiredMixin, PrivilegedRequiredMixin, DetailView):
                 MemberParticipant.objects.create(user=user, event=event)
             event.participants.remove(user)
 
-        participants = list(
-            MemberParticipant.objects.filter(event=event).select_related("user__profile")
-            .order_by("storno", "-responsible", "user__last_name", "user__first_name")
-        )
-        active = [p for p in participants if not p.storno]
-        registered = {p.user_id for p in active}
-        # people without an account, signed up for the public event; their contact details are for the board
-        externals = external_rows(event.public_event, with_contact=is_board(self.request.user)) if event.public_event else None
+        registered = MemberParticipant.objects.filter(event=event, storno=False, user__isnull=False).values("user")
         context.update(
             standard_docs=[(name, event.public_docs.filter(name=name).first()) for name in STANDARD_DOCUMENTS],
             # for adding members who can't register themselves
             candidates=User.objects.filter(profile__isnull=False).exclude(pk__in=registered)
             .select_related("profile").order_by("last_name", "first_name"),
-            participants=participants,
-            count_responsible=sum(p.responsible for p in active),
-            count_checked_in=sum(p.checked_in for p in active),
-            count_active=len(active),
-            count_payed=sum(p.payed for p in active),
-            count_ticket=sum(p.has_ticket for p in active),
-            count_storno=len(participants) - len(active),
-            externals=externals,
-            count_total=len(active) + len(externals or []),
             form=kwargs.get("form") or EventFileForm(),
+            # with the people signed up for the public event, if this is the internal side of one
+            **participant_context(event, event.public_event, board=is_board(self.request.user)),
         )
         return context
 
@@ -538,11 +524,9 @@ class EventCheckinView(LoginRequiredMixin, PrivilegedRequiredMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        participants = list(
-            MemberParticipant.objects.filter(event=self.object, storno=False)
-            .select_related("user__profile").order_by("user__first_name", "user__last_name")
-        )
-        context.update(participants=participants, count_checked_in=sum(p.checked_in for p in participants))
+        event = self.object
+        context.update(checkin_context(event, event.public_event, board=is_board(self.request.user)))
+        context["breadcrumbs"] = [(event.title, event.get_absolute_url()), ("Orga", reverse("event_participants", args=[event.pk]))]
         return context
 
 

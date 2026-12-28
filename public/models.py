@@ -181,6 +181,13 @@ class EventParticipant(models.Model):
     payed = models.BooleanField("Bezahlt", default=False)
     inform_ok = models.BooleanField("Email für Werbung verwenden", default=False)
     notes = models.TextField("Notizen", blank=True, null=True)
+    # ticked by the orga on site
+    checked_in = models.BooleanField("Eingecheckt", default=False)
+
+    @property
+    def reference(self):
+        """For the bank transfer, as shown in the list of registrations."""
+        return f"Anmeldung/{slugify(self.event.title)}/{self.pk}"
 
     def __str__(self):
         return f"Participant_{self.first_name}_{self.last_name}"

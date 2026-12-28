@@ -15,119 +15,29 @@
     {% csrf_token %}
     <div class="member_toolbar">
         <h1>Alle Anmeldungen</h1>
-        <a class="table_action table_action--primary" href="{% url 'public_event_email' event.slug %}"><i class="far fa-envelope"></i> E-Mail an alle</a>
     </div>
     <p class="member_panel__hint orga_summary">
-        {% include "members/snippets/event_dates.html" with object=event %} · {{ event.place }} · <strong>{{ object_list|length }}</strong> {% if members is None %}angemeldet{% else %}externe · <strong>{{ members|length }}</strong> Mitglied{{ members|length|pluralize:"er" }} · <strong>{{ count_total }}</strong> insgesamt{% endif %}
+        {% include "members/snippets/event_dates.html" with object=event %} · {{ event.place }}<br>
+        {% include "members/snippets/participants_summary.html" %}
     </p>
-
-    <div class="member_table_wrapper tertiary_bg">
-        <table class="member_table member_table--static orga_table">
-            <thead>
-                <tr>
-                    <th>Nr</th>
-                    <th>Name</th>
-                    <th>Geburtsdatum</th>
-                    <th>Kontakt</th>
-                    <th>Kosten</th>
-                    <th>Bezahlt</th>
-                    <th>Notizen</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody id="participant_rows">
-            {% for participant in object_list %}
-                <tr data-update-url="{% url 'eventparticipant_update_field' participant.pk %}">
-                    <td>{{ forloop.counter }}</td>
-                    <td>{{ participant.last_name }}, {{ participant.first_name }}{% if participant.likely_member %} <span class="orga_table__badge">vermutlich Mitglied</span>{% endif %}</td>
-                    <td>{{ participant.birthday|date:"d.m.Y" }}</td>
-                    <td>
-                        <button type="button" class="table_action orga_table__contact" data-contact
-                                data-name="{{ participant.first_name }} {{ participant.last_name }}"
-                                data-email="{{ participant.email }}" data-phone="{{ participant.phone|default:'' }}"
-                                data-city="{{ participant.contact|default:'' }}"
-                                data-reference="Anmeldung/{{ event.title|slugify }}/{{ participant.pk }}"
-                                data-inform="{{ participant.inform_ok|yesno:'ja,nein' }}"
-                                title="Kontaktdaten" aria-label="Kontaktdaten"><i class="far fa-address-card"></i></button>
-                    </td>
-                    <td>{% if participant.invoice %}{{ participant.invoice|floatformat:"-2" }} €{% else %}kostenlos{% endif %}</td>
-                    <td>
-                        {% if participant.invoice or participant.payed %}
-                        <input class="field_update" type="checkbox" {% if participant.payed %}checked{% endif %}
-                               data-field="payed" aria-label="Bezahlt" autocomplete="off" style="margin:0;">
-                        {% else %}–{% endif %}
-                    </td>
-                    <td style="width:100%;">
-                        <input class="field_update orga_table__notes" type="text" value="{{ participant.notes|default:'' }}"
-                               data-field="notes" aria-label="Notizen" placeholder="Notiz …" autocomplete="off">
-                    </td>
-                    <td class="orga_table__actions">
-                        <a href="{% url 'eventparticipant_change' participant.pk %}" title="Bearbeiten"><i class="fas fa-pen-square"></i></a>
-                        <a href="{% url 'eventparticipant_remove' participant.pk %}" title="Löschen"><i class="far fa-minus-square"></i></a>
-                    </td>
-                </tr>
-            {% empty %}
-                <tr><td colspan="8">Noch keine Anmeldungen.</td></tr>
-            {% endfor %}
-            </tbody>
-        </table>
+    <div class="member_toolbar">
+        <input class="searchbar" id="participant_search" type="search" placeholder="Suche nach Name, E-Mail, Notiz …">
+        <a class="table_action table_action--primary" href="{% url 'public_event_email' event.slug %}"><i class="far fa-envelope"></i> E-Mail an alle</a>
+        <a class="table_action table_action--primary" href="{% url 'public_event_checkin' event.slug %}"><i class="fas fa-clipboard-check"></i> Check-in</a>
     </div>
 
-    {% if members is not None %}
-    {% url 'event_participants' internal_event.pk as orga_url %}
-    {% include "members/snippets/linked_participants.html" with rows=members title="Mitglieder" link=orga_url link_text="Orga-Seite" show_contact=True %}
-    {% endif %}
+    {% if members is not None %}<h2 class="participants_title">Externe ({{ counts.externals }})</h2>{% endif %}
+    {% include "members/snippets/participants_table.html" with rows=externals %}
 
-    {# the details of one participant, from the button in their row #}
-    <dialog class="confirm_dialog confirm_dialog--info" id="contact_dialog">
-        <h3><i class="far fa-address-card"></i> <span id="contact_name"></span></h3>
-        <dl class="contact_details">
-            <dt>E-Mail</dt><dd id="contact_email"></dd>
-            <dt>Telefon</dt><dd id="contact_phone"></dd>
-            <dt>Stadt/Gruppe</dt><dd id="contact_city"></dd>
-            <dt>Rechnungsnummer</dt><dd id="contact_reference"></dd>
-            <dt>Werbeerlaubnis</dt><dd id="contact_inform"></dd>
-        </dl>
-        <div class="confirm_dialog__actions">
-            <button type="button" class="table_action" data-close>Schließen</button>
-        </div>
-    </dialog>
+    {% if members is not None %}
+    <div class="member_toolbar participants_title">
+        <h2>Mitglieder ({{ counts.members }})</h2>
+        <a class="table_action" href="{% url 'event_participants' internal_event.pk %}">Zur Mitglieder-Liste</a>
+    </div>
+    {% include "members/snippets/participants_table.html" with rows=members %}
+    {% endif %}
+    <p id="participant_no_results" class="padding_all_small" hidden>Keine Treffer.</p>
 </section>
 
-<script>
-(function () {
-    const dialog = document.getElementById('contact_dialog');
-    // e-mail and phone as links, "–" when missing
-    const fill = (id, value, href) => {
-        const target = document.getElementById(id);
-        target.replaceChildren();
-        if (!value) return target.textContent = '–';
-        target.append(href ? Object.assign(document.createElement('a'), { href: href + value, textContent: value }) : value);
-    };
-    document.getElementById('participant_rows').addEventListener('click', event => {
-        const button = event.target.closest('[data-contact]');
-        if (!button) return;
-        document.getElementById('contact_name').textContent = button.dataset.name;
-        fill('contact_email', button.dataset.email, 'mailto:');
-        fill('contact_phone', button.dataset.phone, 'tel:');
-        ['city', 'reference', 'inform'].forEach(name => fill(`contact_${name}`, button.dataset[name]));
-        dialog.showModal();
-    });
-    // paid and notes are saved right away; the box goes back to its old state if that fails, a note stays typed in
-    document.getElementById('participant_rows').addEventListener('change', async event => {
-        const input = event.target.closest('.field_update');
-        if (!input) return;
-        const isCheckbox = input.type === 'checkbox';
-        const body = new FormData();
-        body.append('field', input.dataset.field);
-        body.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
-        body.append('value', isCheckbox ? input.checked : input.value);
-        const response = await fetch(input.closest('tr').dataset.updateUrl, { method: 'POST', body }).catch(() => null);
-        if (!response?.ok && isCheckbox) input.checked = !input.checked;
-        snackbar.labelText = response?.ok ? 'Gespeichert' : 'Konnte nicht gespeichert werden';
-        snackbar.open();
-    });
-    dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
-})();
-</script>
+{% include "members/snippets/participants_script.html" %}
 {% endblock %}

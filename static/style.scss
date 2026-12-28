@@ -3313,14 +3313,29 @@ label.mdc-text-field--filled.mdc-text-field--disabled{
         color: white;
     }
 }
-// people of the linked event, below the list of this one
-.linked_participants{
+// "Mitglieder" and "Externe" above the two lists of linked events
+.participants_title{
     margin-top: $padding_big;
     h2{
         margin: 0;
     }
 }
 .orga_table{
+    // the same column widths in every list (participants_table.html); narrow screens scroll sideways
+    &--fixed{
+        table-layout: fixed;
+        min-width: 760px;
+        th, td{
+            text-align: left;
+        }
+        input[type=checkbox]{
+            margin: 0;
+        }
+    }
+    td.orga_table__name{
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
     td a{
         padding: 0 4px 0 0;
     }
@@ -3700,6 +3715,21 @@ label.mdc-text-field--filled.mdc-text-field--disabled{
 .public_event_meta{
     margin-bottom: $padding_big;
     text-align: center;
+    // "Internes Event anlegen": small, right below the line with the icons
+    &:has(+ .public_event_meta--link){
+        margin-bottom: 4px;
+    }
+    &--link{
+        margin-top: 0;
+    }
+    &--link a{
+        padding: 0;
+        color: $primary;
+        font-size: inherit;
+        &:hover{
+            color: $primary_hover;
+        }
+    }
 }
 // public events on phones: the description comes right after the key facts, before contact and sign-up
 @media (max-width: 999.98px){
@@ -3739,8 +3769,11 @@ label.mdc-text-field--filled.mdc-text-field--disabled{
         }
     }
 }
-.event_member_info{
-    margin-top: $padding_big;
+// members' events: the public description and the one for members as two cards
+.event_detail_main--stack{
+    display: flex;
+    flex-direction: column;
+    gap: $padding_small;
 }
 .event_detail_main .event_content > :first-child{
     margin-top: 0;

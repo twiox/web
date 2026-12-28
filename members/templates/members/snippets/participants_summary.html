@@ -1,0 +1,5 @@
+{# counts above the participant lists; expects counts, members, externals (members/linked_events.py) #}
+<strong>{{ counts.active }}</strong> angemeldet{% if members is not None and externals is not None %} (<strong>{{ counts.members }}</strong> Mitglied{{ counts.members|pluralize:"er" }}, <strong>{{ counts.externals }}</strong> externe){% endif %}{% if counts.responsible %} · davon {{ counts.responsible }} verantwortlich{% endif %} · <strong data-count="payed">{{ counts.payed }}</strong> bezahlt
+{% if show_ticket %} · <strong data-count="has_ticket">{{ counts.ticket }}</strong> mit Deutschlandticket{% endif %}
+{% if counts.storno %} · {{ counts.storno }} storniert{% endif %}
+ · <strong data-count="checked_in">{{ counts.checked_in }}</strong> eingecheckt

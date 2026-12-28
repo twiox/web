@@ -1,0 +1,80 @@
+{# contact dialog, search (#participant_search) and saving for participants_table.html; once per page #}
+<dialog class="confirm_dialog confirm_dialog--info" id="contact_dialog">
+    <h3><i class="far fa-address-card"></i> <span id="contact_name"></span></h3>
+    <dl class="contact_details" id="contact_details"></dl>
+    <div class="confirm_dialog__actions">
+        <button type="button" class="table_action" data-close>Schließen</button>
+    </div>
+</dialog>
+<script>
+(function () {
+    const csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    const showMessage = text => { snackbar.labelText = text; snackbar.open(); };
+    const rows = document.querySelectorAll('.participant_row');
+
+    // search over all columns of all tables, notes included
+    document.getElementById('participant_search').addEventListener('input', event => {
+        const value = event.target.value.trim().toLowerCase();
+        let visible = 0;
+        rows.forEach(row => {
+            const text = `${row.textContent} ${row.dataset.search} ${row.querySelector('.orga_table__notes').value}`;
+            row.hidden = !text.toLowerCase().includes(value);
+            if (!row.hidden) visible++;
+        });
+        document.getElementById('participant_no_results').hidden = value === '' || visible > 0;
+    });
+
+    const dialog = document.getElementById('contact_dialog');
+    dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
+
+    // checked in, paid, ticket and notes are saved right away
+    async function save(input) {
+        const isCheckbox = input.type === 'checkbox', row = input.closest('tr');
+        const body = new FormData();
+        body.append('csrfmiddlewaretoken', csrf);
+        body.append('field', input.dataset.field);
+        if (row.dataset.member) {  // members: one address for all, "checked,text" as value
+            body.append('id', row.dataset.member);
+            body.append('value', `${input.checked},${input.value}`);
+        } else {
+            body.append('value', isCheckbox ? input.checked : input.value);
+        }
+        const response = await fetch(row.dataset.url, { method: 'POST', body }).catch(() => null);
+        if (!response?.ok && isCheckbox) input.checked = !input.checked;
+        const counter = document.querySelector(`[data-count=${input.dataset.field}]`);
+        if (counter) counter.textContent = document.querySelectorAll(`.participant_row:not(.orga_table__storno) [data-field=${input.dataset.field}]:checked`).length;
+        showMessage(response?.ok ? 'Gespeichert' : 'Konnte nicht gespeichert werden');
+    }
+
+    // members: cancel, restore or delete; the page reloads so the counts stay right
+    async function act(button) {
+        const cell = button.closest('td');
+        const question = {
+            cancel: `Anmeldung von ${cell.dataset.name} stornieren?`,
+            delete: `Anmeldung von ${cell.dataset.name} endgültig löschen?`,
+        }[button.dataset.action];
+        if (question && !confirm(question)) return;
+        const body = new FormData();
+        body.append('csrfmiddlewaretoken', csrf);
+        body.append('action', button.dataset.action);
+        const response = await fetch(cell.dataset.actionUrl, { method: 'POST', body }).catch(() => null);
+        if (response?.ok) window.location.reload();
+        else showMessage('Aktion fehlgeschlagen');
+    }
+
+    document.querySelectorAll('.participant_rows').forEach(body => {
+        body.addEventListener('change', event => {
+            const input = event.target.closest('.field_update');
+            if (input) save(input);
+        });
+        body.addEventListener('click', event => {
+            const contact = event.target.closest('[data-contact]'), action = event.target.closest('[data-action]');
+            if (action) act(action);
+            if (!contact) return;
+            document.getElementById('contact_name').textContent = contact.dataset.name;
+            document.getElementById('contact_details').replaceChildren(contact.parentElement.querySelector('template').content.cloneNode(true));
+            dialog.showModal();
+        });
+    });
+})();
+</script>

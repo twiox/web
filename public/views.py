@@ -23,7 +23,7 @@ from django.core.mail import EmailMessage, get_connection
 from django.template.loader import render_to_string
 from django.conf import settings
 from .forms import OrganizerForm, ProbetrainingForm, PublicEventEditForm, PublicEventForm, TeamerForm, TesterForm, TrialDateFormSet, TrialGroupForm
-from members.linked_events import mark_likely_members, member_rows
+from members.linked_events import checkin_context, participant_context
 from members.models import Chairman, MemberParticipant, Trainer
 from members.mailing import EmailForm, email_page, html_email, recipient, reply_addresses, send_form, trainer_copies
 from .models import (
@@ -725,30 +725,37 @@ def send_signup_confirmation(participant):
 @board_required
 def event_participant_list_view(request, event_slug):
     event = get_object_or_404(PublicEvent, slug=event_slug)
-    object_list = mark_likely_members(EventParticipant.objects.filter(event=event))
     internal_event = getattr(event, "internal_event", None)
-    members = member_rows(internal_event) if internal_event else None
     return render(
         request,
         "public/eventparticipant_list.html",
-        {
-            "object_list": object_list, "event": event, "internal_event": internal_event,
-            "members": members, "count_total": len(object_list) + len(members or []),
-        },
+        {"event": event, "internal_event": internal_event, **participant_context(internal_event, event, board=True)},
     )
+
+
+@login_required
+@board_required
+def public_event_checkin(request, event_slug):
+    """The phone-friendly check-in of the member events, also with the members if there is an internal event."""
+    event = get_object_or_404(PublicEvent, slug=event_slug)
+    return render(request, "members/event_checkin.html", {
+        "object": event,
+        "breadcrumbs": [(event.title, event.get_absolute_url()), ("Anmeldungen", reverse("event_participant_list", args=[event.slug]))],
+        **checkin_context(getattr(event, "internal_event", None), event, board=True),
+    })
 
 
 @login_required
 @json_privileged_required
 @require_POST
 def event_participant_update_field(request, pk):
-    """List of registrations: paid and notes, saved right away. Trainers only see (and edit) them on
-    the orga page of the internal event."""
+    """Participant lists and check-in: saved right away. Trainers only see (and edit) these people on
+    the pages of the internal event."""
     participant = get_object_or_404(EventParticipant, pk=pk)
     if not is_board(request.user) and not hasattr(participant.event, "internal_event"):
         return JsonResponse({"success": False}, status=403)
     field, value = request.POST.get("field"), request.POST.get("value", "")
-    if field not in ("payed", "notes"):
+    if field not in ("payed", "notes", "checked_in"):
         return JsonResponse({"success": False}, status=400)
     setattr(participant, field, value.strip() if field == "notes" else value == "true")
     participant.save(update_fields=[field])

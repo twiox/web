@@ -31,6 +31,9 @@
         {% if is_board %}<a href="{% url 'public_event_delete' object.pk %}" title="Löschen"><i class="far fa-minus-square"></i></a>{% endif %}
         {% include "members/snippets/event_dates.html" %}{% if object.place %} · {{ object.place }}{% endif %}
     </p>
+    {% if is_board and not internal_event and not object.is_past_due %}
+    <p class="member_panel__hint public_event_meta public_event_meta--link"><a href="{% url 'event_create' %}?oeffentlich={{ object.pk }}"><i class="far fa-plus-square"></i> Internes Event für Mitglieder anlegen</a></p>
+    {% endif %}
     {% if object.hinweis %}
         <p class="session_notice_block event_notice"><i class="fas fa-exclamation-triangle"></i> {{ object.hinweis }}</p>
     {% endif %}
@@ -88,8 +91,6 @@
             {% else %}
             {% if internal_event and not internal_event.is_past_due %}
             <p class="session_notice_block event_notice">Du bist Mitglied? <a style="text-decoration:underline;" href="{% url 'event_detail' internal_event.pk %}">Melde dich hier an</a></p>
-            {% elif is_board and not object.is_past_due %}
-            <p class="member_panel__hint">Für Mitglieder gibt es noch kein internes Event. <a class="more_info_button" style="padding:0;" href="{% url 'event_create' %}?oeffentlich={{ object.pk }}">Jetzt anlegen</a></p>
             {% endif %}
             {% if object.signup_open %}
             <form  id="event_form" method="POST">

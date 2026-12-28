@@ -1,10 +1,10 @@
 {% extends "members/base.html" %}
 {% block navbar2 %}
 <div class="navbar primary_bg padding_all_small" style="margin-top:2px;">
-    <a class="more_info_button float_left" style="font-size: 1.1rem;" href="{% url 'event_detail' object.pk %}">{{ object.title }}</a>
+    {% for name, url in breadcrumbs %}
+    <a class="more_info_button float_left" style="font-size: 1.1rem;" href="{{ url }}">{{ name }}</a>
     <a class="float_left"> > </a>
-    <a class="more_info_button float_left" style="font-size: 1.1rem;" href="{% url 'event_participants' object.pk %}">Orga</a>
-    <a class="float_left"> > </a>
+    {% endfor %}
     <a class="float_left strong" style="font-size: 1.1rem; color:white;">Check-in</a>
 </div>
 {% endblock %}
@@ -15,31 +15,30 @@
     <div class="checkin__bar">
         <div class="checkin__head">
             <h1>Check-in</h1>
-            <span class="checkin__count"><strong id="checkin_count">{{ count_checked_in }}</strong> / {{ participants|length }} da</span>
+            <span class="checkin__count"><strong id="checkin_count">{{ count_checked_in }}</strong> / {{ rows|length }} da</span>
         </div>
         <input class="searchbar" id="checkin_search" type="search" placeholder="Name suchen …">
         <label class="toggle_chip"><input type="checkbox" id="checkin_open_only"><span>Nur noch nicht da</span></label>
     </div>
 
     <ul class="checkin__list" id="checkin_list">
-    {% for participant in participants %}
-        {% with user=participant.user profile=participant.user.profile %}
-        <li class="checkin__row{% if participant.checked_in %} checkin__row--done{% endif %}" data-participant="{{ participant.pk }}" tabindex="0" role="button" aria-pressed="{{ participant.checked_in|yesno:'true,false' }}">
+    {% for row in rows %}
+        <li class="checkin__row{% if row.checked_in %} checkin__row--done{% endif %}" data-url="{{ row.url }}" {% if not row.external %}data-member="{{ row.pk }}"{% endif %} tabindex="0" role="button" aria-pressed="{{ row.checked_in|yesno:'true,false' }}">
             <span class="checkin__mark"><i class="fas fa-check"></i></span>
             <span class="checkin__person">
-                <strong>{{ user.first_name }} {{ user.last_name }}</strong>
+                <strong>{{ row.call_name }}</strong>
                 <small>
-                    {% if profile.age is not None %}{{ profile.age }} J.{% endif %}
-                    {% if participant.responsible %}<span class="checkin__tag">verantwortlich</span>{% endif %}
-                    {% if not participant.payed %}<span class="checkin__tag checkin__tag--warn">nicht bezahlt</span>{% endif %}
+                    {% if row.age is not None %}{{ row.age }} J.{% endif %}
+                    {% if row.responsible %}<span class="checkin__tag">verantwortlich</span>{% endif %}
+                    {% if row.external and linked %}<span class="checkin__tag">extern</span>{% endif %}
+                    {% if row.owes %}<span class="checkin__tag checkin__tag--warn">nicht bezahlt</span>{% endif %}
                 </small>
-                {% if participant.notes %}<small class="checkin__notes">{{ participant.notes }}</small>{% endif %}
+                {% if row.notes %}<small class="checkin__notes">{{ row.notes }}</small>{% endif %}
             </span>
-            {% if profile.age is not None and profile.age < 18 and profile.parent_telnr %}
-            <a class="checkin__call" href="tel:{{ profile.parent_telnr }}" title="Notfallnummer {{ profile.parent|default:'' }}"><i class="fas fa-phone"></i></a>
+            {% if row.emergency %}
+            <a class="checkin__call" href="tel:{{ row.emergency }}" title="Notfallnummer"><i class="fas fa-phone"></i></a>
             {% endif %}
         </li>
-        {% endwith %}
     {% empty %}
         <li class="member_panel__hint">Noch keine Anmeldungen.</li>
     {% endfor %}
@@ -69,11 +68,15 @@
         row.classList.toggle('checkin__row--done', done);  // right away, so it feels instant
         const body = new FormData();
         body.append('csrfmiddlewaretoken', csrf);
-        body.append('id', row.dataset.participant);
         body.append('field', 'checked_in');
-        body.append('value', `${done},`);
-        const response = await fetch('{% url "ajax_update_memberparticipant" %}', { method: 'POST', body });
-        if (!response.ok) {
+        if (row.dataset.member) {
+            body.append('id', row.dataset.member);
+            body.append('value', `${done},`);
+        } else {
+            body.append('value', done);
+        }
+        const response = await fetch(row.dataset.url, { method: 'POST', body }).catch(() => null);
+        if (!response?.ok) {
             row.classList.toggle('checkin__row--done', !done);
             snackbar.labelText = 'Konnte nicht gespeichert werden';
             snackbar.open();
