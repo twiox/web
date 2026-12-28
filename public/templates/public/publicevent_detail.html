@@ -157,41 +157,6 @@
                             </label>
                         </div>
                     </div>
-                    <!--
-                    <div class="padding_all_small">
-                        <div class="mdc-form-field">
-                            <div class="mdc-checkbox">
-                            <input type="checkbox" class="mdc-checkbox__native-control" id="merch_yes" name="merch_wanted">
-                            <div class="mdc-checkbox__background">
-                                <svg class="mdc-checkbox__checkmark" viewBox="0 0 24 24">
-                                <path class="mdc-checkbox__checkmark-path" fill="none" stroke="white" d="M1.73,12.91 8.1,19.28 22.79,4.59"></path>
-                                </svg>
-                                <div class="mdc-checkbox__mixedmark"></div>
-                            </div>
-                            </div>
-                            <label for="merch_yes" >
-                                <div>Ich bin am Jam T-Shirt interessiert (Muss auf der Jam gekauft werden)</div>
-                            </label>
-                        </div>
-                            <div id="merch_sizes" hidden>
-                                <label class="mdc-text-field mdc-text-field--filled merch_size">
-                                    <i class="mdc-select__dropdown-icon"></i>
-                                    <span class="mdc-text-field__ripple"></span>
-                                    <select id="select-merch_size" class="mdc-text-field__input" style="background-color:inherit;" name="merch_size">
-                                        <option value="" style="background-color:inherit;"></option>
-                                            <option value='S' style="background-color:inherit;">S</option>
-                                            <option value='M' style="background-color:inherit;">M</option>
-                                            <option value='L' style="background-color:inherit;">L</option>
-                                            <option value='XL' style="background-color:inherit;">XL</option>
-                                    </select>
-                                    <span class="mdc-floating-label" id="merch_size-label">Größe</span>
-                                    <span class="mdc-line-ripple"></span>
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-                    -->
-
                     <input id="real_costs" type="text" hidden name="costs">
                     <div class="padding_all_small" style="padding-top:40px;">
                         <div class="flex_center_vertical tertiary_bg ">
@@ -295,19 +260,6 @@
         $('input[name="birthday"]').mask('09.09.0099', {placeholder: "__.__.____"});
         $("#kosten").html("{{event.base_costs|floatformat:2}}")
         $("#real_costs").attr("value", (parseFloat("{{event.base_costs|floatformat:2}}".replace(',', '.'))).toFixed(2))
-        if(document.getElementById('merch_yes').checked){
-            $("#merch_sizes").attr("hidden", false)
-            $("#select-merch_size").attr("required", "")
-        }
-        $("#merch_yes").change(function(){
-            $("#merch_sizes").toggle(3);
-            if(document.getElementById('merch_yes').checked){
-                $("#select-merch_size").attr("required", '')
-            }
-            else{
-                $("#select-merch_size").removeAttr("required")
-            }
-        });
     });
 </script>
 <script>

@@ -226,22 +226,6 @@
                     });
             </script>
             <br>
-            <div>
-            {% if object.title %} <!-- on create or on edit? -->
-                <h5>Merch</h5>
-                {% if object.eventmerch_set.all|first %}
-                    <h6> Merch ändern </h6>
-                        {% with object.eventmerch_set.all|first as merch %}
-                        <a href="{% url 'eventmerch_update' merch.pk %}" target="_blank" class="more_info_button"> Merch bearbeiten </a><br>
-                        <a href="{% url 'eventmerch_delete' merch.pk %}" target="_blank" class="more_info_button"> Merch löschen </a>
-                        {% endwith %}
-                {% else %}
-                    <h6> Merch hinzufügen </h6>
-                    <a href="{% url 'eventmerch_create' %}" target="_blank" class="more_info_button"> Merch hinzufügen </a>
-                {% endif %}
-            {% endif %}
-
-
             <button class="form_button padding_all_small" style="margin:20px auto;" type="submit">
                 <span >OK</span>
             </button>

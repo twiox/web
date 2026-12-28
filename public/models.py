@@ -155,23 +155,6 @@ class PublicEvent(models.Model):
 
 
 
-class EventMerch(models.Model):
-    event = models.ForeignKey(PublicEvent, on_delete=models.CASCADE, verbose_name = u"Event",blank=True, null=True)
-    title = models.CharField("Titel", max_length=200)
-    image = models.ImageField("Artikelbild", upload_to="PublicEvents/Images/Merch")
-    price = models.CharField("Preis", max_length=10)
-    sizes = models.TextField("Größen", default = "XS\tS\tM\tL\tXL\tXXL")
-    description = models.TextField("Beschreibung", blank=True, null=True)
-    description_rendered = models.TextField(blank=True, null=True)
-
-    def save(self, *args, **kwargs):
-        self.description_rendered = markdown.markdown(self.description)
-        super().save(*args, **kwargs)
-
-    def __str__(self):
-        return f"EventMerch_{self.title}"
-
-
 class EventParticipant(models.Model):
     event = models.ForeignKey(PublicEvent, on_delete=models.CASCADE, verbose_name = u"Event_ID", blank=True, null=True)
     first_name = models.CharField("Vorname", max_length=300)
@@ -182,51 +165,8 @@ class EventParticipant(models.Model):
     contact = models.CharField("Kontaktmöglichkeit", max_length=200, blank=True,null=True) #for the journey. Dropdown in UI
     invoice = models.FloatField("Kosten", blank=True, null=True)
     payed = models.BooleanField("Bezahlt", default=False)
-    merch_wanted = models.BooleanField("Merch bestellt", default=False)
-    merch_size = models.CharField("Größe", max_length=200, blank=True, null=True)
     inform_ok = models.BooleanField("Email für Werbung verwenden", default=False)
     notes = models.TextField("Notizen", blank=True, null=True)
 
     def __str__(self):
         return f"Participant_{self.first_name}_{self.last_name}"
-
-
-class PublicEventParticipantMerch(models.Model):
-    merch = models.ManyToManyField(EventMerch)
-    participant = models.ManyToManyField(EventParticipant)
-    size = models.CharField("Größe", max_length=100)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

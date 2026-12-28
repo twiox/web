@@ -28,8 +28,6 @@
                             <th nowrap="nowrap"><h5>E-Mail-Adresse</h5></th>
                             <th nowrap="nowrap"><h5>Telefonnummer</h5></th>
                             <th nowrap="nowrap"><h5>Kontaktwunsch</h5></th>
-                            <th nowrap="nowrap"><h5>Merch</h5></th>
-                            <th nowrap="nowrap"><h5>Merch-Größe</h5></th>
                             <th nowrap="nowrap"><h5>Rechnung</h5></th>
                             <th nowrap="nowrap"><h5>Rechnungsnummer</h5></th>
                             <th nowrap="nowrap"><h5>Bezahlt</h5></th>
@@ -57,8 +55,6 @@
                             <td nowrap="nowrap">{{participant.email}}</td>
                             <td nowrap="nowrap">{{participant.phone}}</td>
                             <td nowrap="nowrap">{{participant.contact}}</td>
-                            <td nowrap="nowrap">{% if participant.merch_wanted %} Ja {% else %} Nein {%endif %}</td>
-                            <td nowrap="nowrap">{% if participant.merch_size %} {{participant.merch_size}} {%else%} - {%endif%}</td>
                             <td nowrap="nowrap">{{participant.invoice}} €</td>
                             <td nowrap="nowrap">Anmeldung/{{event.title|slugify}}/{{participant.id}}</td>
                             <td nowrap="nowrap" id="{{forloop.counter}}_payed">{%if participant.payed %}Jawoll{%else%}Nope{%endif%}</td>

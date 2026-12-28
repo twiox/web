@@ -168,9 +168,6 @@ class PublicEventForm(forms.Form):
     costs = forms.CharField(required=False)
     confirm = forms.BooleanField()
     inform_ok = forms.BooleanField(required=False)
-    # merch-data
-    merch_wanted = forms.BooleanField(required=False)
-    merch_size = forms.CharField(required=False)
 
     class Meta:
         fields = [
@@ -180,8 +177,6 @@ class PublicEventForm(forms.Form):
             "email",
             "phone",
             "contact",
-            "merch_wanted",
-            "merch_size",
             "costs",
             "confirm",
             "inform_ok"

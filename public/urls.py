@@ -52,21 +52,6 @@ interested_urlpatterns = [
         views.EventParticipantUpdateView.as_view(),
         name="eventparticipant_change",
     ),
-    path(
-        "events/merch/neu",
-        views.EventMerchCreateView.as_view(),
-        name="eventmerch_create",
-    ),
-    path(
-        "events/merch/<int:pk>/ändern",
-        views.EventMerchUpdateView.as_view(),
-        name="eventmerch_update",
-    ),
-    path(
-        "events/merch/<int:pk>/löschen",
-        views.EventMerchDeleteView.as_view(),
-        name="eventmerch_delete",
-    ),
 ]
 
 # included at the site root (twio_web/urls.py)

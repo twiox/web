@@ -27,7 +27,6 @@ from .models import (
     Teamer,
     PublicEvent,
     EventParticipant,
-    EventMerch,
     Tester,
     TrialGroup,
 )
@@ -578,13 +577,6 @@ class PublicEventView(DetailView):
     def get_context_data(self, **kwargs):
         context = super(PublicEventView, self).get_context_data(**kwargs)
         context["event"] = self.get_object()
-        merch = EventMerch.objects.filter(event=self.get_object())
-        if merch:
-            merch = merch.all()[0]
-            context["sizes"] = [x for x in merch.sizes.split("\t")]
-        else:
-            context["sizes"] = []
-        context["merch"] = merch
         context["chairmen"] = Chairman.objects.filter(
             active=True, show__contains="interested_xdream"
         )
@@ -608,8 +600,6 @@ class PublicEventView(DetailView):
                 phone=form.cleaned_data.get("phone", ""),
                 contact=form.cleaned_data.get("contact", ""),
                 invoice=float(event.base_costs),
-                merch_wanted=form.cleaned_data.get("merch_wanted", False),
-                merch_size=form.cleaned_data.get("merch_size", ""),
                 inform_ok = form.cleaned_data.get("inform_ok", False),
                 notes="",
             )
@@ -628,9 +618,6 @@ class PublicEventView(DetailView):
                     "start_date": event.start_date,
                     "end_date": event.end_date,
                     "contact": participant.contact,
-                    "merch_wanted": True if participant.merch_wanted else False,
-                    "merch_title": None,
-                    "merch_size": participant.merch_size,
                     "costs": participant.invoice,
                     "id": participant.id,
                     "event": event.title.replace(" ", "-"),
@@ -719,8 +706,6 @@ class EventParticipantUpdateView(LoginRequiredMixin, BoardRequiredMixin, UpdateV
         "contact",
         "invoice",
         "payed",
-        "merch_wanted",
-        "merch_size",
         "notes",
     ]
 
@@ -755,44 +740,6 @@ class PublicEventUpdateView(LoginRequiredMixin, BoardRequiredMixin, UpdateView):
 
     def get_success_url(self):
         return reverse("public_event", kwargs={"event_slug": self.object.slug})
-
-
-class EventMerchCreateView(LoginRequiredMixin, BoardRequiredMixin, CreateView):
-    template_name = "public/eventmerch_form.html"
-    model = EventMerch
-    fields = "__all__"
-
-    def form_valid(self, form):
-        messages.add_message(self.request, messages.SUCCESS, "Merch erfolgreich hinzugefügt")
-        return super().form_valid(form)
-
-    def get_success_url(self):
-        return reverse("public_event_change", kwargs={"pk": self.object.event_id})
-
-
-class EventMerchUpdateView(LoginRequiredMixin, BoardRequiredMixin, UpdateView):
-    template_name = "public/eventmerch_form.html"
-    model = EventMerch
-    fields = "__all__"
-
-    def form_valid(self, form):
-        messages.add_message(self.request, messages.SUCCESS, "Merch erfolgreich geändert")
-        return super().form_valid(form)
-
-    def get_success_url(self):
-        return reverse("public_event_change", kwargs={"pk": self.object.event_id})
-
-
-class EventMerchDeleteView(LoginRequiredMixin, BoardRequiredMixin, DeleteView):
-    template_name = "public/eventmerch_confirm_delete.html"
-    model = EventMerch
-
-    def form_valid(self, form):
-        messages.add_message(self.request, messages.SUCCESS, "Merch erfolgreich gelöscht")
-        return super().form_valid(form)
-
-    def get_success_url(self):
-        return reverse("public_event_change", kwargs={"pk": self.object.event_id})
 
 
 def fsj_view(request):
