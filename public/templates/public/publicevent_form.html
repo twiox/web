@@ -37,7 +37,13 @@
                     {% for error in form.info_only.errors %}<p class="form_error">{{ error }}</p>{% endfor %}
                     <div class="chip_list">
                         <label class="toggle_chip">{{ form.info_only }}<span>{{ form.info_only.label }}</span></label>
+                        {% if form.create_internal %}<label class="toggle_chip">{{ form.create_internal }}<span>{{ form.create_internal.label }}</span></label>{% endif %}
                     </div>
+                    {% if form.create_internal %}
+                    <p class="member_panel__hint">Mitglieder melden sich dann beim internen Event an. Preis, Kontakt und Treffpunkt dafür kommen im nächsten Schritt.</p>
+                    {% elif object.internal_event %}
+                    <p class="member_panel__hint">Titel, Ort und Termine vom <a class="more_info_button" style="padding:0;" href="{% url 'event_update' object.internal_event.pk %}">internen Event</a> ändern sich nicht mit.</p>
+                    {% endif %}
                 </div>
 
                 <div class="session_card">

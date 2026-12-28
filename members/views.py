@@ -13,6 +13,7 @@ from django.views.generic import (
     DeleteView,
 )
 from .event_dashboard import event_dashboard
+from .linked_events import external_rows
 from .mailing import EmailForm, email_page, recipient, reply_addresses, send_form, user_addresses
 from .roles import BoardRequiredMixin, PrivilegedRequiredMixin, board_required, privileged_required, is_board, is_chairman, is_privileged, is_trainer
 from .models import (
@@ -29,6 +30,7 @@ from .models import (
     Document,
     EventAsset,
 )
+from public.models import PublicEvent
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
 from django.contrib.auth.models import User
@@ -235,6 +237,31 @@ class EventCreateView(LoginRequiredMixin, PrivilegedRequiredMixin, CreateView):
     # template: event_detail.html
     model = Event
     form_class = EventForm
+
+    def dispatch(self, request, *args, **kwargs):
+        """?oeffentlich=<pk>: the internal event of a public event (board only), prefilled from it."""
+        self.public_event = None
+        if (pk := request.GET.get("oeffentlich")) and request.user.is_authenticated:
+            if not is_board(request.user):
+                raise PermissionDenied
+            self.public_event = get_object_or_404(PublicEvent, pk=pk if pk.isdigit() else 0)
+            if existing := getattr(self.public_event, "internal_event", None):
+                messages.add_message(request, messages.INFO, "Es gibt schon ein internes Event")
+                return redirect(existing)
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        if self.public_event:
+            source = self.public_event
+            kwargs["instance"] = Event(
+                public_event=source, show_public_description=True, costs=0, info_only=source.info_only,
+                **{name: getattr(source, name) for name in ["title", "place", "start_date", "end_date", "deadline", "hinweis"]},
+            )
+        return kwargs
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(public_event=self.public_event, **kwargs)
 
     def form_valid(self, form):
         messages.add_message(self.request, messages.SUCCESS, "Veranstaltung erstellt")
@@ -453,6 +480,8 @@ class EventOrgaView(LoginRequiredMixin, PrivilegedRequiredMixin, DetailView):
         )
         active = [p for p in participants if not p.storno]
         registered = {p.user_id for p in active}
+        # people without an account, signed up for the public event; their contact details are for the board
+        externals = external_rows(event.public_event, with_contact=is_board(self.request.user)) if event.public_event else None
         context.update(
             standard_docs=[(name, event.public_docs.filter(name=name).first()) for name in STANDARD_DOCUMENTS],
             # for adding members who can't register themselves
@@ -465,6 +494,8 @@ class EventOrgaView(LoginRequiredMixin, PrivilegedRequiredMixin, DetailView):
             count_payed=sum(p.payed for p in active),
             count_ticket=sum(p.has_ticket for p in active),
             count_storno=len(participants) - len(active),
+            externals=externals,
+            count_total=len(active) + len(externals or []),
             form=kwargs.get("form") or EventFileForm(),
         )
         return context

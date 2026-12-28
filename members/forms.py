@@ -194,7 +194,7 @@ class EventForm(EventContentMixin, MdcFormMixin, forms.ModelForm):
         fields = [
             "title", "place", "costs", "start_date", "end_date", "deadline", "hinweis",
             "info_only", "ask_ticket", "min_age", "max_age", "content",
-            "meeting_point", "meeting_lat", "meeting_long",
+            "meeting_point", "meeting_lat", "meeting_long", "show_public_description",
         ]
         labels = {
             "title": "Titel",
@@ -208,8 +208,10 @@ class EventForm(EventContentMixin, MdcFormMixin, forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["costs"].required = True
-        for name in ["info_only", "ask_ticket"]:
+        for name in ["info_only", "ask_ticket", "show_public_description"]:
             self.fields[name].widget.attrs.pop("class", None)  # not rendered as text fields
+        if self.instance.public_event is None:
+            del self.fields["show_public_description"]
 
     def clean(self):
         cleaned_data = super().clean()

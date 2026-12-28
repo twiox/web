@@ -177,6 +177,9 @@ class PublicEventEditForm(EventContentMixin, MdcFormMixin, forms.ModelForm):
     # filled with the Editor.js output when the form is sent
     content = forms.JSONField(required=False, widget=forms.HiddenInput)
 
+    # only when creating: goes on to the prefilled form of the internal event
+    create_internal = forms.BooleanField(label="Auch internes Event für Mitglieder anlegen", required=False)
+
     asset_owner = "public_event"
 
     IMAGES = ["header_picture", "thumbnail_long"]
@@ -205,7 +208,10 @@ class PublicEventEditForm(EventContentMixin, MdcFormMixin, forms.ModelForm):
         for name in ["place", "base_costs", *self.IMAGES]:
             self.fields[name].required = True
         self.fields["capture"].widget.attrs["rows"] = 3
-        self.fields["info_only"].widget.attrs.pop("class", None)  # rendered as a chip
+        for name in ["info_only", "create_internal"]:
+            self.fields[name].widget.attrs.pop("class", None)  # rendered as chips
+        if self.instance.pk:
+            del self.fields["create_internal"]
         for name in self.IMAGES + self.DOCUMENTS:  # plain file inputs, opened by the "Datei wählen" button
             self.fields[name].widget = forms.FileInput(attrs={"hidden": True, **({"accept": "image/*"} if name in self.IMAGES else {})})
             self.fields[name].widget.is_required = False  # a hidden input can't show the browser's message

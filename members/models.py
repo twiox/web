@@ -240,6 +240,14 @@ class Event(SignupRules, EventDescription, AgeRange):
     )
     info_only = models.BooleanField("Nur Ankündigung?", default=False)
     ask_ticket = models.BooleanField("Deutschlandticket Abfragen", default=False)
+    # set for the internal side of a public event: members sign up here, everyone else there.
+    # Title, place and dates are only copied when it is created and can differ later
+    public_event = models.OneToOneField(
+        "interested.PublicEvent", on_delete=models.SET_NULL, null=True, blank=True, related_name="internal_event",
+        verbose_name="Öffentliches Event",
+    )
+    # shown above the own description; not copied, so changes and images stay in one place
+    show_public_description = models.BooleanField("Öffentliche Beschreibung anzeigen", default=False)
 
     participants = models.ManyToManyField(User)
 
@@ -250,6 +258,12 @@ class Event(SignupRules, EventDescription, AgeRange):
     # This we need to return the url on creating a new event
     def get_absolute_url(self):
         return reverse("event_detail", kwargs={"pk": self.pk})
+
+    @property
+    def public_description_html(self):
+        if self.public_event and self.show_public_description:
+            return self.public_event.description_html
+        return ""
 
     @property
     def participant_users(self):

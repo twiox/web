@@ -22,6 +22,7 @@
     <form method="POST" class="event_form_page">
         {% csrf_token %}
         {% for error in form.non_field_errors %}<p class="form_error">{{ error }}</p>{% endfor %}
+        {% if public_event %}<p class="member_panel__hint">Internes Event für Mitglieder zu <strong>{{ public_event.title }}</strong>. Titel, Ort und Termine sind übernommen und können hier abweichen. Es wird erst mit „Speichern“ angelegt.</p>{% endif %}
         <div class="event_form_columns">
             <div class="event_form_column">
                 <div class="session_card">
@@ -70,6 +71,12 @@
 
         <div class="session_card event_description_card">
             <h3>Beschreibung</h3>
+            {% if form.show_public_description %}
+            <div class="chip_list">
+                <label class="toggle_chip">{{ form.show_public_description }}<span>{{ form.show_public_description.label }}</span></label>
+            </div>
+            <p class="member_panel__hint">Die Beschreibung des öffentlichen Events steht dann oben, auch nach späteren Änderungen. Hier kommt nur dazu, was für Mitglieder wichtig ist.</p>
+            {% endif %}
             {% if not object.has_legacy_description %}
                 {% for error in form.content.errors %}<p class="form_error">{{ error }}</p>{% endfor %}
                 <p class="member_panel__hint">Mit + neue Bausteine einfügen: Überschrift, Liste, Zitat, Trennlinie, Bild oder Datei. Text markieren für fett, kursiv oder Links.</p>

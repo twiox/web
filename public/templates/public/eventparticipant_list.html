@@ -18,7 +18,7 @@
         <a class="table_action table_action--primary" href="{% url 'public_event_email' event.slug %}"><i class="far fa-envelope"></i> E-Mail an alle</a>
     </div>
     <p class="member_panel__hint orga_summary">
-        {% include "members/snippets/event_dates.html" with object=event %} · {{ event.place }} · <strong>{{ object_list|length }}</strong> angemeldet
+        {% include "members/snippets/event_dates.html" with object=event %} · {{ event.place }} · <strong>{{ object_list|length }}</strong> {% if members is None %}angemeldet{% else %}externe · <strong>{{ members|length }}</strong> Mitglied{{ members|length|pluralize:"er" }} · <strong>{{ count_total }}</strong> insgesamt{% endif %}
     </p>
 
     <div class="member_table_wrapper tertiary_bg">
@@ -39,7 +39,7 @@
             {% for participant in object_list %}
                 <tr data-update-url="{% url 'eventparticipant_update_field' participant.pk %}">
                     <td>{{ forloop.counter }}</td>
-                    <td>{{ participant.last_name }}, {{ participant.first_name }}</td>
+                    <td>{{ participant.last_name }}, {{ participant.first_name }}{% if participant.likely_member %} <span class="orga_table__badge">vermutlich Mitglied</span>{% endif %}</td>
                     <td>{{ participant.birthday|date:"d.m.Y" }}</td>
                     <td>
                         <button type="button" class="table_action orga_table__contact" data-contact
@@ -72,6 +72,11 @@
             </tbody>
         </table>
     </div>
+
+    {% if members is not None %}
+    {% url 'event_participants' internal_event.pk as orga_url %}
+    {% include "members/snippets/linked_participants.html" with rows=members title="Mitglieder" link=orga_url link_text="Orga-Seite" show_contact=True %}
+    {% endif %}
 
     {# the details of one participant, from the button in their row #}
     <dialog class="confirm_dialog confirm_dialog--info" id="contact_dialog">

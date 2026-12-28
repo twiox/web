@@ -41,6 +41,7 @@
                         <a href="{% url 'event_participant_list' event.slug %}" title="Teilnehmende und Zahlungen">
                             {{ event.registered }}{% if event.registered and event.base_costs %} <small class="event_table__payed{% if event.payed >= event.registered %} event_table__payed--done{% else %} event_table__payed--open{% endif %}">({{ event.payed }} bezahlt)</small>{% endif %}
                         </a>
+                        {% if event.internal_event %}<a href="{% url 'event_participants' event.internal_event.pk %}" title="Orga-Seite des internen Events">+ {{ event.members }} Mitglied{{ event.members|pluralize:"er" }}</a>{% endif %}
                     </td>
                     <td class="event_table__status">
                         {% if event.is_past_due %}vorbei

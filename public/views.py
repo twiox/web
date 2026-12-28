@@ -23,7 +23,8 @@ from django.core.mail import EmailMessage, get_connection
 from django.template.loader import render_to_string
 from django.conf import settings
 from .forms import OrganizerForm, ProbetrainingForm, PublicEventEditForm, PublicEventForm, TeamerForm, TesterForm, TrialDateFormSet, TrialGroupForm
-from members.models import Chairman, Trainer
+from members.linked_events import mark_likely_members, member_rows
+from members.models import Chairman, MemberParticipant, Trainer
 from members.mailing import EmailForm, email_page, html_email, recipient, reply_addresses, send_form, trainer_copies
 from .models import (
     Teamer,
@@ -37,7 +38,7 @@ from .trials import (
     finished_testers, group_attendance, is_photo, upcoming_trial_dates, weekday_matches,
 )
 from members.breadcrumbs import trail, with_von
-from members.roles import BoardRequiredMixin, PrivilegedRequiredMixin, board_required, is_board, is_chairman, is_privileged, json_privileged_required, json_role_required, privileged_required
+from members.roles import BoardRequiredMixin, PrivilegedRequiredMixin, board_required, is_board, is_chairman, is_privileged, json_privileged_required, privileged_required
 
 logger = logging.getLogger(__name__)
 
@@ -572,7 +573,10 @@ class PublicEventCreateView(LoginRequiredMixin, BoardRequiredMixin, CreateView):
 
     def form_valid(self, form):
         messages.add_message(self.request, messages.SUCCESS, "Veranstaltung erstellt")
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        if form.cleaned_data["create_internal"]:
+            return redirect(f"{reverse('event_create')}?oeffentlich={self.object.pk}")
+        return response
 
 
 class PublicEventListView(LoginRequiredMixin, BoardRequiredMixin, ListView):
@@ -583,9 +587,10 @@ class PublicEventListView(LoginRequiredMixin, BoardRequiredMixin, ListView):
 
     def get_queryset(self):
         return PublicEvent.objects.annotate(
-            registered=Count("eventparticipant"),
-            payed=Count("eventparticipant", filter=Q(eventparticipant__payed=True)),
-        ).order_by("-start_date")
+            registered=Count("eventparticipant", distinct=True),
+            payed=Count("eventparticipant", filter=Q(eventparticipant__payed=True), distinct=True),
+            members=Count("internal_event__memberparticipant", filter=Q(internal_event__memberparticipant__storno=False), distinct=True),
+        ).select_related("internal_event").order_by("-start_date")
 
 
 class PublicEventView(DetailView):
@@ -606,12 +611,28 @@ class PublicEventView(DetailView):
             responsible=responsible,
             can_be_responsible=is_chairman(self.request.user) and not self.object.is_past_due,
             is_responsible=any(person.user_id == self.request.user.pk for person in responsible),
+            **self.internal_signup(),
         )
         return context
+
+    def internal_signup(self):
+        """The event for members, if there is one: they sign up there instead of with the public form."""
+        event, user = getattr(self.object, "internal_event", None), self.request.user
+        if event is None or not user.is_authenticated:
+            return {"internal_event": event}
+        return {
+            "internal_event": event,
+            "internal_allowed": is_privileged(user) or event.allows_age(user.profile.age),
+            "internal_registered": MemberParticipant.objects.filter(event=event, user=user, storno=False).exists(),
+        }
 
     def post(self, request, *args, **kwargs):
         """Sign-up without an account. Ends with a redirect, so reloading the page doesn't send it again."""
         self.object = event = self.get_object()
+        internal = self.internal_signup()
+        if internal["internal_event"] and request.user.is_authenticated:  # e.g. logged in after opening the page
+            messages.add_message(request, messages.INFO, "Mitglieder melden sich beim internen Event an")
+            return redirect(internal["internal_event"] if internal["internal_allowed"] else event)
         if not event.signup_open:  # e.g. the page was still open when the deadline passed
             messages.add_message(request, messages.ERROR, "Die Anmeldung ist nicht geöffnet")
             return redirect(event)
@@ -704,20 +725,28 @@ def send_signup_confirmation(participant):
 @board_required
 def event_participant_list_view(request, event_slug):
     event = get_object_or_404(PublicEvent, slug=event_slug)
-    object_list = EventParticipant.objects.filter(event=event)
+    object_list = mark_likely_members(EventParticipant.objects.filter(event=event))
+    internal_event = getattr(event, "internal_event", None)
+    members = member_rows(internal_event) if internal_event else None
     return render(
         request,
         "public/eventparticipant_list.html",
-        {"object_list": object_list, "event": event},
+        {
+            "object_list": object_list, "event": event, "internal_event": internal_event,
+            "members": members, "count_total": len(object_list) + len(members or []),
+        },
     )
 
 
 @login_required
-@json_role_required(is_board)
+@json_privileged_required
 @require_POST
 def event_participant_update_field(request, pk):
-    """List of registrations: paid and notes, saved right away."""
+    """List of registrations: paid and notes, saved right away. Trainers only see (and edit) them on
+    the orga page of the internal event."""
     participant = get_object_or_404(EventParticipant, pk=pk)
+    if not is_board(request.user) and not hasattr(participant.event, "internal_event"):
+        return JsonResponse({"success": False}, status=403)
     field, value = request.POST.get("field"), request.POST.get("value", "")
     if field not in ("payed", "notes"):
         return JsonResponse({"success": False}, status=400)

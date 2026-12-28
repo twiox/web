@@ -3313,6 +3313,13 @@ label.mdc-text-field--filled.mdc-text-field--disabled{
         color: white;
     }
 }
+// people of the linked event, below the list of this one
+.linked_participants{
+    margin-top: $padding_big;
+    h2{
+        margin: 0;
+    }
+}
 .orga_table{
     td a{
         padding: 0 4px 0 0;
@@ -3731,6 +3738,9 @@ label.mdc-text-field--filled.mdc-text-field--disabled{
             padding-top: 8px;  // first line level with the 40px tick-box
         }
     }
+}
+.event_member_info{
+    margin-top: $padding_big;
 }
 .event_detail_main .event_content > :first-child{
     margin-top: 0;

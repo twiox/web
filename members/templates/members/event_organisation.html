@@ -20,6 +20,7 @@
         <strong>{{ count_active }}</strong> angemeldet{% if count_responsible %} (davon {{ count_responsible }} verantwortlich){% endif %} · <strong>{{ count_payed }}</strong> bezahlt
         {% if object.ask_ticket %} · <strong>{{ count_ticket }}</strong> mit Deutschlandticket{% endif %}
         {% if count_storno %} · {{ count_storno }} storniert{% endif %}
+        {% if externals is not None %} · <strong>{{ externals|length }}</strong> externe · <strong>{{ count_total }}</strong> insgesamt{% endif %}
         <span id="checked_in" {% if not count_checked_in %}hidden{% endif %}> · <strong>{{ count_checked_in }}</strong> eingecheckt</span>
     </p>
 
@@ -130,6 +131,15 @@
         <button type="submit" class="table_action table_action--primary">Hinzufügen</button>
     </form>
 
+    {% if externals is not None %}
+    {% url 'event_participant_list' object.public_event.slug as public_list %}
+    {% if is_board %}
+    {% include "members/snippets/linked_participants.html" with rows=externals title="Externe" link=public_list link_text="Alle Angaben" show_contact=True %}
+    {% else %}
+    {% include "members/snippets/linked_participants.html" with rows=externals title="Externe" %}
+    {% endif %}
+    {% endif %}
+
     <div class="session_grid orga_documents">
         <div class="session_card" id="file_viewer">
             <h3>Dokumente</h3>
@@ -197,7 +207,7 @@
     document.getElementById('participant_search').addEventListener('input', event => {
         const value = event.target.value.trim().toLowerCase();
         let visible = 0;
-        rows.querySelectorAll('tr').forEach(row => {
+        document.querySelectorAll('#participant_rows tr, #linked_rows tr').forEach(row => {
             const text = row.textContent + ' ' + (row.dataset.search || '') + ' ' + (row.querySelector('.orga_table__notes')?.value || '');
             row.hidden = !text.toLowerCase().includes(value);
             if (!row.hidden) visible++;

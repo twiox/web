@@ -73,6 +73,24 @@
 
             <div class="session_card event_signup" id="anmeldung">
                 <h3>Anmeldung</h3>
+            {% if internal_event and user.is_authenticated %}
+            {# members don't use the public form #}
+            {% if internal_registered %}
+            <p class="member_panel__hint">Du bist als Mitglied angemeldet.</p>
+            {% elif internal_allowed %}
+            <p class="member_panel__hint">Als Mitglied meldest du dich beim internen Event an{% if not internal_event.costs %} – für dich kostenlos{% endif %}.</p>
+            {% else %}
+            <p class="member_panel__hint">Das Event für Mitglieder passt nicht zu deinem Alter. Bei Fragen melde dich bitte beim Vorstand.</p>
+            {% endif %}
+            {% if internal_allowed %}
+            <div class="event_actions"><a class="form_button" href="{% url 'event_detail' internal_event.pk %}">Zum Mitglieder-Event</a></div>
+            {% endif %}
+            {% else %}
+            {% if internal_event and not internal_event.is_past_due %}
+            <p class="session_notice_block event_notice">Du bist Mitglied? <a style="text-decoration:underline;" href="{% url 'event_detail' internal_event.pk %}">Melde dich hier an</a></p>
+            {% elif is_board and not object.is_past_due %}
+            <p class="member_panel__hint">Für Mitglieder gibt es noch kein internes Event. <a class="more_info_button" style="padding:0;" href="{% url 'event_create' %}?oeffentlich={{ object.pk }}">Jetzt anlegen</a></p>
+            {% endif %}
             {% if object.signup_open %}
             <form  id="event_form" method="POST">
                 <div>
@@ -268,6 +286,7 @@
             <div>
                 <p class="member_panel__hint">{% if object.info_only %}Die Anmeldung ist noch nicht geöffnet.{% else %}Die Anmeldung ist vorbei.{% endif %}</p>
             </div>
+            {% endif %}
             {% endif %}
             </div>
 
