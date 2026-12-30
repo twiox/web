@@ -4022,14 +4022,17 @@ section.finance_page, .frame:has(> .finance_page){
 }
 .unsorted_table{
     table-layout: fixed;
-    min-width: 1000px;
+    min-width: 1100px;
     td{
         vertical-align: top;
     }
     th:nth-child(1){ width: 100px; }
     th:nth-child(2){ width: 22%; }
     th:nth-child(4){ width: 110px; }
-    th:nth-child(5){ width: 410px; }
+    th:nth-child(5){ width: 545px; }
+    &__areas button.unsorted_table__transfer{
+        border-color: grey;
+    }
     &__areas button{
         padding: 2px 8px;
         border: 1px solid $primary;
@@ -4138,6 +4141,61 @@ section.finance_page, .frame:has(> .finance_page){
         }
     }
 }
+// the result of the year, above the months
+.year_summary{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: $padding_big;
+    padding: $padding_small;
+    background-color: $tertiary_bg;
+    > div{
+        overflow-x: auto;
+    }
+}
+.summary_table{
+    border-collapse: collapse;
+    th, td{
+        padding: 4px 10px;
+        border: 1px solid $quartiary_bg;
+        text-align: left;
+        white-space: nowrap;
+    }
+    th{
+        background-color: DarkSlateGray;
+    }
+    th:not(:first-child), td.finance_table__amount{
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+    td.finance_table__amount--negative{
+        color: #e5534b;
+    }
+    tfoot td{
+        font-weight: bold;
+    }
+    a{
+        padding: 0;
+        font-size: inherit;
+        color: $primary_hover;
+    }
+}
+// the switch for income and costs of the categories (_view_options.html)
+.finance_table__split{
+    margin-top: $padding_small;
+    padding: 3px 6px;
+    max-width: 110px;
+    border: 1px solid $primary;
+    border-radius: 4px;
+    background: none;
+    white-space: normal;
+    text-align: left;
+    cursor: pointer;
+}
+html:not(.finance_split) :is(.category_table__split, .finance_table__split span:last-child),
+.finance_split .finance_table__split span:first-child{
+    display: none;
+}
 // the categories of an area below its columns
 .finance_table td.finance_table__categories{
     padding: $padding_big $padding_small;
@@ -4235,8 +4293,17 @@ section.finance_page, .frame:has(> .finance_page){
         .finance_check__result--ok{
             background-color: #38761d;
         }
-        .session_card, .archive_month summary, .member_table_wrapper, .finance_table, .member_table tbody tr:hover{
+        .session_card, .archive_month summary, .member_table_wrapper, .finance_table, .year_summary, .member_table tbody tr:hover{
             background-color: white;
+        }
+        .summary_table{
+            font-size: 0.8rem;
+            th, td{
+                border-color: $line;
+            }
+            th{
+                background-color: $head;
+            }
         }
         .finance_table, .member_table{
             font-size: 0.8rem;

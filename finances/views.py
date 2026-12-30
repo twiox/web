@@ -89,22 +89,26 @@ def year_overview(request, year=None):
 @board_required
 @require_POST
 def transaction_area(request, pk):
-    """Quick sort (htmx): an unsorted transaction gets its area. Without an area it goes back to the unsorted ones."""
+    """Quick sort (htmx): an unsorted transaction gets its area, or is a transfer between own accounts
+    (umbuchung). Without an area it goes back to the unsorted ones."""
     booking = get_object_or_404(Transaction.objects.select_related("project"), pk=pk)
     area = request.POST.get("area", "")
     changed = {"HX-Trigger": "finance-changed"}  # the table reloads itself
     if area:
-        if area not in MajorCategory.values:
+        if area not in [*MajorCategory.values, "umbuchung"]:
             raise Http404
-        if not booking.major:  # otherwise somebody else was faster
-            booking.major_category = area
-            booking.save(update_fields=["major_category"])
+        if not booking.major and not booking.transfer:  # otherwise somebody else was faster
+            if area == "umbuchung":
+                booking.transfer = True
+            else:
+                booking.major_category = area
+            booking.save(update_fields=["major_category", "transfer"])
         return HttpResponse(headers=changed)
     with transaction.atomic():
-        booking.major_category = ""
+        booking.major_category, booking.transfer = "", False
         if booking.major:  # the area comes from the project
             booking.project = None
-        booking.save(update_fields=["major_category", "project"])
+        booking.save(update_fields=["major_category", "transfer", "project"])
         booking.categories.clear()  # they belong to the old area
     unsorted = make_overview(booking.date.year)["unsorted"]
     response = render(request, "finances/_unsorted_rows.html", {"unsorted": unsorted})
@@ -169,7 +173,7 @@ def transaction_receipt(request, pk):
 @require_POST
 def transaction_project(request, pk):
     """The project of a transaction in the table (htmx). It stays in its area; the project's categories change,
-    so the answer has its dropdowns and the category tables of the area."""
+    so the answer has its dropdowns, the category tables of the area and the summary."""
     booking = get_object_or_404(Transaction.objects.select_related("project"), pk=pk)
     project, major = None, booking.major
     if chosen := request.POST.get("project"):
@@ -186,6 +190,7 @@ def transaction_project(request, pk):
     return render(request, "finances/_project_changed.html", {
         "tables": make_category_tables(booking.date.year, sets, [booking.major]), "form": CategoryForm(),
         "transaction": booking, "choices": make_choices(booking, sets), "oob": True,
+        "year": booking.date.year, "overview": make_overview(booking.date.year),  # for the summary of the projects
     })
 
 
@@ -307,8 +312,9 @@ class ProjectForm(MdcFormMixin, forms.ModelForm):
 @board_required
 def project_list(request):
     """All projects with the balance of their transactions, over all years."""
+    booked = Q(transactions__transfer=False)
     projects = (
-        Project.objects.annotate(balance=Sum("transactions__amount"), count=Count("transactions"))
+        Project.objects.annotate(balance=Sum("transactions__amount", filter=booked), count=Count("transactions", filter=booked))
         .prefetch_related("categories__category_set", "events", "public_events").order_by("-active", "-tag")
     )
     return render(request, "finances/project_list.html", {

@@ -5,14 +5,14 @@
     <template id="options_{{ table.category_set.pk }}_{{ table.area }}">{% for category, _ in table.rows %}{% if category.active %}<option value="{{ category.pk }}">{{ category.name }}</option>{% endif %}{% endfor %}</template>
     {% if editing %}<input type="hidden" name="category" value="{{ editing.pk }}">{% endif %}
     <table aria-label="{{ table.category_set.name }}, {{ table.area_label }}">
-        <thead><tr><th>Beschreibung</th><th>{{ table.category_set.name }}</th><th>Bilanz {{ table.year }}</th><th></th></tr></thead>
+        <thead><tr><th>Beschreibung</th><th>{{ table.category_set.name }}</th><th class="category_table__split">Einnahmen</th><th class="category_table__split">Ausgaben</th><th>Bilanz {{ table.year }}</th><th></th></tr></thead>
         <tbody>
-        {% for category, amount in table.rows %}
+        {% for category, sums in table.rows %}
             {% if category == editing %}
             <tr>
                 <td>{{ form.description }}</td>
                 <td>{{ form.name }}</td>
-                {% include "finances/_amount.html" %}
+                {% include "finances/_split.html" %}
                 <td class="category_table__actions">
                     <button type="submit" title="Speichern"><i class="fas fa-check"></i></button>
                     <button type="button" hx-get="{{ table_url }}" title="Abbrechen"><i class="fas fa-times"></i></button>
@@ -24,12 +24,13 @@
                     <label>{{ form.active }} auswählbar</label>
                     {% if form.automatic_for %}<label>automatisch für {{ form.automatic_for }}</label>{% endif %}
                 </td>
+                <td colspan="2" class="category_table__split"></td>
             </tr>
             {% else %}
             <tr{% if not category.active %} class="category_table__inactive" title="Nicht mehr auswählbar"{% endif %}>
                 <td>{{ category.description }}</td>
                 <td>{{ category.name }}</td>
-                {% include "finances/_amount.html" %}
+                {% include "finances/_split.html" %}
                 <td class="category_table__actions">
                     <button type="button" hx-get="{{ table_url }}?bearbeiten={{ category.pk }}" title="Bearbeiten"><i class="fas fa-pen"></i></button>
                     <button type="button" hx-post="{{ table_url }}" hx-vals='{"delete": "{{ category.pk }}"}' title="Löschen"><i class="fas fa-trash"></i></button>
@@ -41,15 +42,15 @@
             <tr>
                 <td>{{ form.description }}</td>
                 <td>{{ form.name }}</td>
-                <td></td>
+                <td class="category_table__split"></td><td class="category_table__split"></td><td></td>
                 <td class="category_table__actions"><button type="submit" title="Hinzufügen"><i class="fas fa-plus"></i></button></td>
             </tr>
         {% endif %}
         {% if table.without %}
-            <tr class="category_table__inactive"><td colspan="2">Ohne Kategorie</td>{% include "finances/_amount.html" with amount=table.without %}<td></td></tr>
+            <tr class="category_table__inactive"><td colspan="2">Ohne Kategorie</td>{% include "finances/_split.html" with sums=table.without %}<td></td></tr>
         {% endif %}
         </tbody>
-        <tfoot><tr><td colspan="2">Gesamt</td>{% include "finances/_amount.html" with amount=table.total %}<td></td></tr></tfoot>
+        <tfoot><tr><td colspan="2">Gesamt</td>{% include "finances/_split.html" with sums=table.total %}<td></td></tr></tfoot>
     </table>
     {% if error %}<p class="form_error">{{ error }}</p>{% endif %}
     {% for error in form.non_field_errors %}<p class="form_error">{{ error }}</p>{% endfor %}

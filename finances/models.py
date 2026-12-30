@@ -7,7 +7,7 @@ import unicodedata
 
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import F, Value
+from django.db.models import Case, F, Value, When
 from django.db.models.functions import Coalesce, NullIf
 
 
@@ -109,13 +109,13 @@ class Categorized(models.Model):
 
 class ProjectManager(models.Manager):
     def create_for_event(self, title, day):
-        """With a tag like "2026-11_Jam-in-Halle"; a number is added if it is taken."""
+        """With a tag like "2026-11.Jam-in-Halle"; a number is added if it is taken."""
         # as it is typed into bank transfers: no spaces and umlauts
         name = title.translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue", "ß": "ss"}))
         name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
         name = re.sub("[^A-Za-z0-9]+", "-", name).strip("-") or "Event"
         length = Project._meta.get_field("tag").max_length
-        base = tag = f"{day:%Y-%m}_{name}"[:length].rstrip("-")
+        base = tag = f"{day:%Y-%m}.{name}"[:length].rstrip("-")
         number = 2
         while self.filter(tag__iexact=tag).exists():
             tag = f"{base[:length - 3].rstrip('-')}-{number}"
@@ -153,7 +153,7 @@ class Project(Categorized):
 
     def clean(self):
         super().clean()
-        self.tag = self.tag.strip()
+        self.tag = self.tag.strip().replace("_", ".")  # as the bank does in the purpose
         # the import compares it with the first word of the purpose, in any case ("Jam-26" is "JAM-26")
         if len(self.tag.split()) > 1:
             raise ValidationError({"tag": "Das Kürzel darf keine Leerzeichen enthalten."})
@@ -200,7 +200,10 @@ class TransactionQuerySet(models.QuerySet):
         """Adds effective_major: the own major category, else the project's. For filters and sums;
         a single transaction has the property major."""
         return self.annotate(
-            effective_major=Coalesce(NullIf("major_category", Value("")), F("project__major_category"), Value(""))
+            effective_major=Case(
+                When(transfer=True, then=Value("")),
+                default=Coalesce(NullIf("major_category", Value("")), F("project__major_category"), Value("")),
+            )
         )
 
 
@@ -221,6 +224,8 @@ class Transaction(Categorized):
     mandate_reference = models.CharField("Mandatsreferenz", max_length=40, blank=True)
 
     # added by the club
+    # between two own accounts: neither income nor costs, so it has no area
+    transfer = models.BooleanField("Umbuchung", default=False, help_text="Zwischen eigenen Konten, zählt nicht als Einnahme oder Ausgabe.")
     description = models.CharField("Bezeichnung", max_length=200, blank=True, help_text="Für die Übersicht, statt des Verwendungszwecks.")
     invoice_link = models.URLField("Rechnung (Nextcloud)", max_length=500, blank=True)
     project = models.ForeignKey(
@@ -263,6 +268,8 @@ class Transaction(Categorized):
 
     @property
     def major(self):
+        if self.transfer:
+            return ""
         return self.major_category or (self.project.major_category if self.project else "")
 
     @property

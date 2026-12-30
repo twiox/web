@@ -20,7 +20,7 @@
                 {% include "accounts/snippets/field.html" with field=form.name %}
                 {% include "accounts/snippets/field.html" with field=form.tag %}
             </div>
-            <p class="member_panel__hint">Kürzel: {{ form.tag.help_text }} Zum Beispiel 2026-11_Neue-Matten.</p>
+            <p class="member_panel__hint">Kürzel: {{ form.tag.help_text }} Zum Beispiel 2026-11.Neue-Matten</p>
             {% include "accounts/snippets/field.html" with field=form.notes %}
             <div class="chip_list"><label class="toggle_chip">{{ form.active }}<span>In der Tabelle auswählbar</span></label></div>
         </div>

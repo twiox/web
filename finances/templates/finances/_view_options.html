@@ -1,0 +1,18 @@
+{# what is shown on the year page, remembered in the browser: income and costs of the categories, the summary #}
+<script>
+    (function () {
+        const root = document.documentElement;
+        root.classList.toggle('finance_split', localStorage.getItem('finance_split') === '1');
+        document.addEventListener('click', (event) => {  // the button is replaced together with the table
+            if (event.target.closest('[data-finance-split]')) {
+                localStorage.setItem('finance_split', root.classList.toggle('finance_split') ? '1' : '0');
+            }
+        });
+        document.addEventListener('DOMContentLoaded', () => {
+            const summary = document.querySelector('[data-finance-summary]');
+            if (!summary) return;
+            summary.open = localStorage.getItem('finance_summary') !== '0';
+            summary.addEventListener('toggle', () => localStorage.setItem('finance_summary', summary.open ? '1' : '0'));
+        });
+    })();
+</script>

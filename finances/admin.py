@@ -64,8 +64,8 @@ class ProjectAdmin(admin.ModelAdmin):
 @admin.register(Transaction)
 class TransactionAdmin(admin.ModelAdmin):
     form = CategorizedForm
-    list_display = ["date", "sender", "recipient", "amount", "purpose", "description", "major_name", "category_names", "project"]
-    list_filter = ["account", "major_category", "categories", "project"]
+    list_display = ["date", "sender", "recipient", "amount", "purpose", "description", "major_name", "transfer", "category_names", "project"]
+    list_filter = ["account", "major_category", "transfer", "categories", "project"]
     list_select_related = ["project"]
     search_fields = ["sender", "recipient", "purpose", "description"]
     date_hierarchy = "date"

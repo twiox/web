@@ -1,0 +1,45 @@
+{# the result of the year; also sent along when sorting changes it (htmx), see make_summary in finances/overview.py #}
+<div id="year_summary" class="year_summary"{% if oob %} hx-swap-oob="true"{% endif %}>
+    {% with summary=overview.summary %}
+    <div>
+        <table class="summary_table">
+            <thead><tr><th>Bereich</th><th>Einnahmen</th><th>Ausgaben</th><th>Gesamt</th></tr></thead>
+            <tbody>
+            {% for label, sums in summary.areas %}
+                <tr><td>{{ label }}</td>{% include "finances/_sums.html" %}</tr>
+            {% endfor %}
+            </tbody>
+            <tfoot><tr><td>Gesamt</td>{% include "finances/_sums.html" with sums=summary.total %}</tr></tfoot>
+        </table>
+        {% if overview.unsorted %}<p class="member_panel__hint">{% include "finances/_unsorted_count.html" %}: noch nicht mitgezählt.</p>{% endif %}
+        {% if summary.transfers %}<p class="member_panel__hint">Umbuchungen zwischen eigenen Konten zählen nicht mit.</p>{% endif %}
+    </div>
+    <div>
+        <table class="summary_table">
+            <thead><tr><th>Konto</th><th>Anfang {{ year }}</th><th>Letzter Stand {{ year }}</th></tr></thead>
+            <tbody>
+            {% for account, before, after in summary.accounts %}
+                <tr>
+                    <td>{{ account.name }}</td>
+                    {% if before is None %}<td class="finance_table__amount">–</td>{% else %}{% include "finances/_amount.html" with amount=before %}{% endif %}
+                    {% include "finances/_amount.html" with amount=after %}
+                </tr>
+            {% endfor %}
+            </tbody>
+            {% if summary.assets %}<tfoot><tr><td>Vereinsvermögen</td>{% for amount in summary.assets %}{% include "finances/_amount.html" %}{% endfor %}</tr></tfoot>{% endif %}
+        </table>
+    </div>
+    {% if summary.projects %}
+    <div>
+        <table class="summary_table">
+            <thead><tr><th>Finanzprojekt</th><th>Einnahmen</th><th>Ausgaben</th><th>Gesamt</th></tr></thead>
+            <tbody>
+            {% for project, sums in summary.projects %}
+                <tr><td><a href="{% url 'finance_project_edit' project.pk %}">{{ project.tag }}</a></td>{% include "finances/_sums.html" %}</tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+    {% endwith %}
+</div>

@@ -4,6 +4,7 @@
 
 {% block content %}
 {% include "finances/_theme.html" %}
+{% include "finances/_view_options.html" %}
 {% include "finances/_sorting.html" %}
 <section class="member_page finance_page" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
     <div class="member_toolbar">
@@ -16,6 +17,13 @@
     <div class="year_tabs">
         {% for y in years %}<a href="{% url 'finance_year' y %}" {% if y == year %}class="here_I_am"{% endif %}>{{ y }}</a>{% endfor %}
     </div>
+    {% endif %}
+
+    {% if overview.months %}
+    <details class="archive_month" data-finance-summary open>
+        <summary><strong>Zusammenfassung {{ year }}</strong></summary>
+        {% include "finances/_summary.html" %}
+    </details>
     {% endif %}
 
     {# quick sort: a click on an area moves the transaction into the table; hidden once it is empty #}

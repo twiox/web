@@ -1,0 +1,2 @@
+{# income and costs are hidden until the switch shows them (.finance_split) #}
+<td class="finance_table__amount category_table__split">{{ sums.income|floatformat:"2g" }} €</td><td class="finance_table__amount category_table__split{% if sums.costs %} finance_table__amount--negative{% endif %}">{{ sums.costs|floatformat:"2g" }} €</td>{% include "finances/_amount.html" with amount=sums.total %}

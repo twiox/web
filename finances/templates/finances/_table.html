@@ -71,6 +71,20 @@
             {% endfor %}
         </tr>
         {% endfor %}
+        {% if month.transfers %}
+        <tr class="finance_table__transfers">
+            <th class="finance_table__month"></th>
+            <td colspan="{{ overview.span }}">
+                <div class="finance_check">
+                    <strong>Umbuchungen</strong>
+                    {% for transaction in month.transfers %}
+                    <span title="{{ transaction.bank_details }}">{{ transaction.date|date:"d.m." }} {{ transaction.counterparty|default:transaction.bank_label|truncatechars:40 }}: {{ transaction.amount|floatformat:"2g" }} €
+                        <button type="button" class="finance_table__undo" title="Zurück zu den Buchungen ohne Bereich" hx-post="{% url 'finance_transaction_area' transaction.pk %}" hx-target="#unsorted_rows"><i class="fas fa-undo"></i></button></span>
+                    {% endfor %}
+                </div>
+            </td>
+        </tr>
+        {% endif %}
         <tr class="finance_table__check">
             <th class="finance_table__month">{{ month.end|date:"d.m." }}</th>
             <td colspan="{{ overview.span }}">
@@ -90,7 +104,7 @@
     <tfoot>
         {% if overview.months %}<tr class="finance_table__gap" aria-hidden="true"><td class="finance_table__month"></td><td colspan="{{ overview.span }}"></td></tr>{% endif %}
         <tr>
-            <th class="finance_table__month">Kategorien</th>
+            <th class="finance_table__month">Kategorien<br><button type="button" class="finance_table__split" data-finance-split><span>Einnahmen und Ausgaben zeigen</span><span>Nur Bilanz zeigen</span></button></th>
             {% for area in overview.areas %}
             <td colspan="{{ area.span }}" class="finance_table__first finance_table__categories">
                 {% for table in area.tables %}{% include "finances/_category_table.html" %}{% endfor %}
@@ -99,4 +113,5 @@
         </tr>
     </tfoot>
 </table>
-{% if refresh %}<strong id="unsorted_count" hx-swap-oob="true">{% include "finances/_unsorted_count.html" %}</strong>{% endif %}
+{% if refresh %}<strong id="unsorted_count" hx-swap-oob="true">{% include "finances/_unsorted_count.html" %}</strong>
+{% include "finances/_summary.html" with oob=True %}{% endif %}

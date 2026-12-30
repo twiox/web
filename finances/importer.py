@@ -191,7 +191,7 @@ def assign_projects(rows):
     for row in rows:
         words = row.transaction.purpose.split(maxsplit=1)
         if words:
-            row.transaction.project = projects.get(words[0].casefold())
+            row.transaction.project = projects.get(words[0].replace("_", ".").casefold())
 
 
 def assign_fees(rows, categories):

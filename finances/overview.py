@@ -13,6 +13,25 @@ def transaction_years():
 
 
 @dataclass
+class Sums:
+    income: object = 0
+    costs: object = 0  # negative
+
+    def add(self, amount):
+        if amount > 0:
+            self.income += amount
+        else:
+            self.costs += amount
+
+    @property
+    def total(self):
+        return self.income + self.costs
+
+    def __bool__(self):
+        return bool(self.income or self.costs)
+
+
+@dataclass
 class Line:
     """One line of a major category: a transaction, or the collapsed ones of a category."""
 
@@ -63,7 +82,8 @@ class Month:
     sums: list  # [(label, [(area, amount)])]
     balances: list  # (account, balance)
     booked: object  # the sorted transactions
-    change: object  # the difference of the balances
+    transfers: list  # between own accounts: [Transaction]
+    change: object  # the difference of the balances, without the transfers
     open: int
 
     @property
@@ -94,9 +114,9 @@ class CategoryTable:
     year: int
     category_set: object
     area: str
-    rows: list  # [(category, sum)]
-    without: object  # the sum of the transactions without a category of this set
-    total: object
+    rows: list  # [(category, Sums)]
+    without: Sums  # the transactions without a category of this set
+    total: Sums
 
     @property
     def area_label(self):
@@ -112,33 +132,38 @@ def year_transactions(year):
 
 def make_category_tables(year, sets, areas, transactions=None):
     """[CategoryTable] of every area and set."""
-    sums, totals = defaultdict(int), defaultdict(int)
+    sums, totals, without = defaultdict(Sums), defaultdict(Sums), defaultdict(Sums)
     for transaction in year_transactions(year) if transactions is None else transactions:
-        totals[transaction.major] += transaction.amount
-        for category in transaction.effective_categories:
-            sums[category.pk] += transaction.amount
+        totals[transaction.major].add(transaction.amount)
+        categories = {category.category_set_id: category for category in transaction.effective_categories}
+        for category_set in sets:
+            if category := categories.get(category_set.pk):
+                sums[category.pk].add(transaction.amount)
+            else:
+                without[transaction.major, category_set.pk].add(transaction.amount)
     categories = defaultdict(list)
     for category in Category.objects.filter(category_set__in=sets):
         categories[category.major_category, category.category_set_id].append((category, sums[category.pk]))
     tables = []
     for area in areas:
         for category_set in sets:
-            rows = categories[area, category_set.pk]
-            without = totals[area] - sum(amount for _, amount in rows)
-            tables.append(CategoryTable(year, category_set, area, rows, without, totals[area]))
+            key = area, category_set.pk
+            tables.append(CategoryTable(year, category_set, area, categories[key], without[key], totals[area]))
     return tables
 
 
 def make_overview(year, opened=()):
-    """{"areas": [Area], "span": columns without the month, "projects": the active ones, "months": [Month], "unsorted": [Transaction]},
+    """{"areas": [Area], "span": columns without the month, "projects": the active ones, "months": [Month], "unsorted": [Transaction],
+    "summary": see make_summary},
     only months with transactions. opened: the groups (Line.group) whose transactions are listed."""
     transactions = list(year_transactions(year))
     sets = list(CategorySet.objects.all())
     by_month = defaultdict(lambda: defaultdict(list))
     unsorted = []
     for transaction in transactions:
-        by_month[transaction.date.replace(day=1)][transaction.major].append(transaction)
-        if not transaction.major:
+        key = "transfer" if transaction.transfer else transaction.major
+        by_month[transaction.date.replace(day=1)][key].append(transaction)
+        if not key:
             unsorted.append(transaction)
     projects = list(Project.objects.all())
     areas = [Area(key, label, bool(projects), sets) for key, label in MajorCategory.choices]
@@ -151,7 +176,32 @@ def make_overview(year, opened=()):
         "span": sum(area.span for area in areas),
         "projects": [project for project in projects if project.active],
         "unsorted": unsorted[::-1],  # newest first
+        "summary": make_summary(year, transactions, balances),
         "months": [make_month(start, by_month[start], areas, sets, balances, opened) for start in sorted(by_month)],
+    }
+
+
+def make_summary(year, transactions, balances):
+    """The result of the year: {"areas": [(label, Sums)], "total": Sums, "transfers": whether there are any,
+    "accounts": [(account, balance at the start or None, latest balance)], "assets": their sums if both are known for all,
+    "projects": [(project, Sums)], with transactions this year}."""
+    areas, projects, total = defaultdict(Sums), defaultdict(Sums), Sums()
+    for transaction in transactions:
+        if transaction.transfer:
+            continue
+        if transaction.major:
+            areas[transaction.major].add(transaction.amount)
+            total.add(transaction.amount)
+        if transaction.project:
+            projects[transaction.project].add(transaction.amount)
+    accounts = balances.in_year(year)
+    complete = len(accounts) > 1 and all(before is not None for _, before, _ in accounts)
+    return {
+        "areas": [(label, areas[key]) for key, label in MajorCategory.choices], "total": total,
+        "transfers": any(transaction.transfer for transaction in transactions),
+        "accounts": accounts,
+        "assets": (sum(before for _, before, _ in accounts), sum(after for _, _, after in accounts)) if complete else None,
+        "projects": sorted(projects.items(), key=lambda item: item[0].tag, reverse=True),
     }
 
 
@@ -159,6 +209,7 @@ def make_month(start, by_area, areas, sets, balances, opened):
     lines = [make_lines(by_area[area.key], sets, opened) for area in areas]
     amounts = [[transaction.amount for transaction in by_area[area.key]] for area in areas]
     totals = [sum(a) for a in amounts]
+    transfers = by_area["transfer"]
     return Month(
         start=start,
         rows=[list(zip(areas, row)) for row in zip_longest(*lines)],
@@ -167,8 +218,8 @@ def make_month(start, by_area, areas, sets, balances, opened):
             ("Einnahmen", list(zip(areas, [sum(x for x in a if x > 0) for a in amounts]))),
             ("Gesamt", list(zip(areas, totals))),
         ],
-        balances=balances.at_end_of(start), change=balances.change_in(start),
-        booked=sum(totals),
+        balances=balances.at_end_of(start), change=balances.change_in(start) - sum(transaction.amount for transaction in transfers),
+        booked=sum(totals), transfers=transfers,
         open=len(by_area[""]),  # without a major category
     )
 
@@ -235,13 +286,22 @@ class Balances:
         found = [(account, self.latest(known, end_of_month(start))) for account, known, _ in self.accounts]
         return [(account, balance) for account, balance in found if balance is not None]
 
-    def change_in(self, start):
-        change = 0
-        for _, known, opening in self.accounts:
-            after = self.latest(known, end_of_month(start))
-            before = self.latest(known, start - timedelta(days=1))
-            if before is None and opening and opening[0] <= end_of_month(start):
+    def between(self, start, end):
+        """[(account, balance before the start or None, balance at the end, whether it has transactions)]"""
+        found = []
+        for account, known, opening in self.accounts:
+            before, after = self.latest(known, start - timedelta(days=1)), self.latest(known, end)
+            if before is None and opening and opening[0] <= end:
                 before = opening[1]
-            if after is not None and before is not None:
-                change += after - before
-        return change
+            if after is not None:
+                found.append((account, before, after, opening is not None))
+        return found
+
+    def in_year(self, year):
+        return [(account, before, after) for account, before, after, _ in self.between(date(year, 1, 1), date(year, 12, 31))]
+
+    def change_in(self, start):
+        """Only of the accounts with a transaction list: the others have nothing to compare it with."""
+        return sum(
+            after - before for _, before, after, listed in self.between(start, end_of_month(start)) if listed and before is not None
+        )

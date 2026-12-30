@@ -13,7 +13,7 @@ from trainer.models import TrainingSessionInvoice
 
 from .importer import COLUMNS, FileError, make_plan, read_file, save_plan, update_balances
 from .models import Account, AccountBalance, Category, CategorySet, MajorCategory, Project, Transaction, check_categories
-from .overview import make_overview
+from .overview import Sums, make_overview
 
 
 class CategoryTests(TestCase):
@@ -160,9 +160,9 @@ class ImportTests(TestCase):
         self.assertEqual([row.assigned for row in plan.rows], [True, True, False, False])
 
     def test_project(self):
-        project = Project.objects.create(name="Brno", tag="2026-11_Brno", major_category=MajorCategory.ZWECKBETRIEB)
-        plan = self.load(export(booking("02.11.2026", "20.00", "2026-11_brno Teilnahme"), booking("02.11.2026", "20.00", "Fahrt 2026-11_Brno")))
-        self.assertEqual([row.transaction.project for row in plan.rows], [project, None])
+        project = Project.objects.create(name="Brno", tag="2026-11.Brno", major_category=MajorCategory.ZWECKBETRIEB)
+        plan = self.load(export(booking("02.11.2026", "20.00", "2026-11.brno Teilnahme"), booking("02.11.2026", "20.00", "Fahrt 2026-11.Brno"), booking("02.11.2026", "20.00", "2026-11_Brno")))
+        self.assertEqual([row.transaction.project for row in plan.rows], [project, None, project])
 
     def test_page(self):
         url, text = reverse("finance_import"), export(booking("02.11.2026", "20.00", "Übernachtung"))
@@ -334,8 +334,45 @@ class OverviewTests(TestCase):
 
     def test_category_sums(self):
         ideell = make_overview(2026)["areas"][0].tables[0]
-        self.assertEqual([(category.name, amount) for category, amount in ideell.rows], [("ib_sos2", -30), ("mb", 30)])
-        self.assertEqual((ideell.without, ideell.total), (5, 5))
+        self.assertEqual([(category.name, sums.income, sums.costs) for category, sums in ideell.rows], [("ib_sos2", 0, -30), ("mb", 30, 0)])
+        self.assertEqual((ideell.without, ideell.total), (Sums(10, -5), Sums(40, -35)))
+
+    def test_transfer(self):
+        self.client.force_login(User.objects.create(username="board", is_superuser=True))
+        url = reverse("finance_transaction_area", args=[self.rent.pk])
+        project = Project.objects.create(name="Jam", tag="jam")
+        Transaction.objects.filter(pk=self.rent.pk).update(major_category="", project=project)
+        self.client.post(url, {"area": "umbuchung"})
+        overview = make_overview(2026)
+        month = overview["months"][-1]
+        # no income or costs, but the balances still fit
+        self.assertEqual((month.transfers, month.open, month.booked, month.change, month.correct), ([self.rent], 0, 0, 0, True))
+        self.assertEqual((overview["unsorted"], overview["summary"]["total"], overview["summary"]["projects"]), ([], Sums(40, -30), []))
+        self.assertContains(self.client.get(reverse("finance_index")), "Umbuchungen")
+        self.assertEqual(self.client.get(reverse("finance_projects")).context["projects"][0].count, 0)
+        # also between two accounts of the club: with a transaction list, or with balances from the admin
+        savings = Account.objects.create(name="Tagesgeld")
+        for day, balance in [(date(2026, 10, 31), 1000), (date(2026, 11, 30), 1005)]:
+            AccountBalance.objects.create(account=savings, date=day, balance=balance)
+        self.assertTrue(self.november().correct)
+        Transaction.objects.create(account=savings, date=date(2026, 11, 4), amount=5, balance_after=1005, transfer=True)
+        self.assertTrue(self.november().correct)
+        self.client.post(url)
+        self.assertEqual(make_overview(2026)["unsorted"], [self.rent])
+
+    def test_summary(self):
+        project = Project.objects.create(name="Jam", tag="jam")
+        Transaction.objects.filter(pk=self.rent.pk).update(project=project)
+        summary = make_overview(2026)["summary"]
+        account = Account.objects.get(name="Konto")
+        self.assertEqual([sums for _, sums in summary["areas"]], [Sums(40, -35), Sums(), Sums(), Sums()])
+        self.assertEqual((summary["total"], summary["accounts"], summary["assets"]), (Sums(40, -35), [(account, 100, 105)], None))
+        self.assertEqual(summary["projects"], [(project, Sums(0, -5))])
+        savings = Account.objects.create(name="Tagesgeld")
+        AccountBalance.objects.create(account=savings, date=date(2025, 12, 31), balance=1000)
+        self.assertEqual(make_overview(2026)["summary"]["assets"], (1100, 1105))
+        self.client.force_login(User.objects.create(username="board", is_superuser=True))
+        self.assertContains(self.client.get(reverse("finance_index"), {"teil": "tabelle"}), 'id="year_summary"')
 
     def test_category_page(self):
         url = reverse("finance_categories", args=[2026, self.tax.pk, "zweckbetrieb"])
@@ -379,17 +416,17 @@ class ProjectTests(TestCase):
 
     def test_event_gets_a_project(self):
         event = self.event()
-        self.assertEqual((event.project.name, event.project.tag), ("Jam in Halle", "2026-11_Jam-in-Halle"))
+        self.assertEqual((event.project.name, event.project.tag), ("Jam in Halle", "2026-11.Jam-in-Halle"))
         # it stays as it is when the event changes
         event.title, event.start_date = "Jam", datetime(2026, 12, 1)
         event.save()
-        self.assertEqual(Project.objects.get().tag, "2026-11_Jam-in-Halle")
+        self.assertEqual(Project.objects.get().tag, "2026-11.Jam-in-Halle")
 
     def test_event_tags(self):
         for title, tag in [
-            ("Workshop: Über Mauern & Zäune!", "2026-11_Workshop-Ueber-Mauern-Zaeune"), ("jam in halle", "2026-11_jam-in-halle"),
-            ("Jam in Halle", "2026-11_Jam-in-Halle-2"), ("Jam in Halle", "2026-11_Jam-in-Halle-3"), ("???", "2026-11_Event"),
-            ("x" * 100, "2026-11_" + "x" * 32), ("x" * 100, "2026-11_" + "x" * 29 + "-2"),
+            ("Workshop: Über Mauern & Zäune!", "2026-11.Workshop-Ueber-Mauern-Zaeune"), ("jam in halle", "2026-11.jam-in-halle"),
+            ("Jam in Halle", "2026-11.Jam-in-Halle-2"), ("Jam in Halle", "2026-11.Jam-in-Halle-3"), ("???", "2026-11.Event"),
+            ("x" * 100, "2026-11." + "x" * 32), ("x" * 100, "2026-11." + "x" * 29 + "-2"),
         ]:
             with self.subTest(title):
                 project = self.event(title).project
@@ -411,20 +448,21 @@ class ProjectTests(TestCase):
         data = {"title": "Jam", "costs": "0", "place": "Leipzig", "start_date": "2026-11-07", "end_date": "2026-11-07", "deadline": "2026-11-01"}
         self.assertNotContains(self.client.get(reverse("event_create")), "Finanzen")
         self.client.post(reverse("event_create"), data)
-        self.assertEqual(Event.objects.get().project.tag, "2026-11_Jam")
+        self.assertEqual(Event.objects.get().project.tag, "2026-11.Jam")
 
     def test_pages(self):
         tax = CategorySet.objects.create(name="AfS")
         course = tax.categories.create(name="kurs", major_category="zweckbetrieb")
         fee = tax.categories.create(name="mb", major_category="ideell")
         create, name = reverse("finance_project_create"), f"set_{tax.pk}"
-        data = {"name": "Matten", "tag": "2026-11_Matten", "major_category": "zweckbetrieb", "active": "on", name: course.pk}
+        data = {"name": "Matten", "tag": "2026-11.Matten", "major_category": "zweckbetrieb", "active": "on", name: course.pk}
         self.assertContains(self.client.post(create, {**data, name: fee.pk}), "gehört zum Bereich")
         self.assertContains(self.client.post(create, {**data, "tag": "neue Matten"}), "keine Leerzeichen")
         self.assertEqual(Project.objects.count(), 0)
         self.client.post(create, data)
         project = Project.objects.get()
         self.assertEqual((project.major_category, list(project.categories.all())), ("zweckbetrieb", [course]))
+        self.assertContains(self.client.post(create, {**data, "tag": "2026-11_matten"}), "gibt es schon")  # _ becomes a dot
         edit = reverse("finance_project_edit", args=[project.pk])
         self.assertContains(self.client.get(edit), f'<option value="{course.pk}" selected>')
         self.client.post(edit, {**data, name: "", "major_category": ""})
