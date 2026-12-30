@@ -3,9 +3,11 @@
 {% block navbar2 %}{% include "members/snippets/breadcrumbs.html" %}{% endblock %}
 
 {% block content %}
-<section class="member_page">
+{% include "finances/_theme.html" %}
+<section class="member_page finance_page">
     <div class="member_toolbar">
         <h1>Umsätze importieren</h1>
+        <button type="button" class="table_action" data-finance-theme></button>
     </div>
 
     {% if plan %}

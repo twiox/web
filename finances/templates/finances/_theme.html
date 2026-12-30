@@ -1,0 +1,16 @@
+{# light mode of the finance pages, like a spreadsheet; remembered in the browser. The switch is the button with data-finance-theme #}
+<script>
+    (function () {
+        const root = document.documentElement;
+        root.classList.toggle('finance_light', localStorage.getItem('finance_light') === '1');
+        document.addEventListener('DOMContentLoaded', () => {
+            const button = document.querySelector('[data-finance-theme]');
+            const label = () => { button.textContent = root.classList.contains('finance_light') ? 'Dunkle Ansicht' : 'Helle Ansicht'; };
+            button.addEventListener('click', () => {
+                localStorage.setItem('finance_light', root.classList.toggle('finance_light') ? '1' : '0');
+                label();
+            });
+            label();
+        });
+    })();
+</script>

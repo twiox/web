@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib import admin
 
-from .models import Account, AccountBalance, Category, CategorySet, Project, Transaction, check_one_per_set
+from .models import Account, AccountBalance, Category, CategorySet, Project, Transaction, check_categories
 
 admin.site.register(Account)
 
@@ -26,8 +26,8 @@ class CategorySetAdmin(admin.ModelAdmin):
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
-    list_display = ["name", "category_set", "automatic_for", "bundled", "active"]
-    list_filter = ["category_set", "active"]
+    list_display = ["name", "description", "major_category", "category_set", "automatic_for", "bundled", "active"]
+    list_filter = ["major_category", "category_set", "active"]
     actions = None  # the bulk delete would skip the check below
 
     def has_delete_permission(self, request, obj=None):
@@ -39,10 +39,13 @@ class CategorizedForm(forms.ModelForm):
     class Meta:
         widgets = {"categories": forms.CheckboxSelectMultiple}
 
-    def clean_categories(self):
-        categories = self.cleaned_data["categories"]
-        check_one_per_set(categories.select_related("category_set"))
-        return categories
+    def clean(self):
+        data = super().clean()
+        project = data.get("project")
+        major = data.get("major_category") or (project.major_category if project else "")
+        if "categories" in data:
+            check_categories(data["categories"].select_related("category_set"), major)
+        return data
 
 
 @admin.register(Project)

@@ -11,15 +11,17 @@ from members.models import Profile, Trainer
 from trainer.models import TrainingSessionInvoice
 
 from .importer import COLUMNS, FileError, make_plan, read_file, save_plan, update_balances
-from .models import Account, AccountBalance, Category, CategorySet, MajorCategory, Project, Transaction, check_one_per_set
+from .models import Account, AccountBalance, Category, CategorySet, MajorCategory, Project, Transaction, check_categories
 from .overview import make_overview
 
 
 class CategoryTests(TestCase):
     def setUp(self):
         tax, sport = CategorySet.objects.create(name="Finanzamt"), CategorySet.objects.create(name="Sportbund")
-        self.workshops, self.sales = tax.categories.create(name="Workshops"), tax.categories.create(name="Verkauf")
-        self.sport = sport.categories.create(name="Veranstaltungen")
+        zweckbetrieb = {"major_category": MajorCategory.ZWECKBETRIEB}
+        self.workshops, self.jams = tax.categories.create(name="Workshops", **zweckbetrieb), tax.categories.create(name="Jams", **zweckbetrieb)
+        self.sport = sport.categories.create(name="Veranstaltungen", **zweckbetrieb)
+        self.sales = tax.categories.create(name="Verkauf", major_category=MajorCategory.WIRTSCHAFTLICH)
         self.project = Project.objects.create(name="Jam", tag="JAM-26", major_category=MajorCategory.ZWECKBETRIEB)
         self.project.categories.set([self.workshops, self.sport])
         self.account = Account.objects.create(name="Konto")
@@ -37,16 +39,26 @@ class CategoryTests(TestCase):
         self.check(self.create(project=self.project), MajorCategory.ZWECKBETRIEB, [self.workshops, self.sport])
 
     def test_own_categories_win_per_set(self):
+        self.check(self.create([self.jams], project=self.project), MajorCategory.ZWECKBETRIEB, [self.jams, self.sport])
+
+    def test_own_area_drops_the_projects_categories(self):
         transaction = self.create([self.sales], project=self.project, major_category=MajorCategory.WIRTSCHAFTLICH)
-        self.check(transaction, MajorCategory.WIRTSCHAFTLICH, [self.sales, self.sport])
+        self.check(transaction, MajorCategory.WIRTSCHAFTLICH, [self.sales])
 
     def test_unsorted(self):
         self.check(self.create(), "", [])
 
-    def test_one_category_per_set(self):
-        check_one_per_set([self.workshops, self.sport])
+    def test_allowed_categories(self):
+        check_categories([self.workshops, self.sport], MajorCategory.ZWECKBETRIEB)
+        for categories, major in [([self.workshops, self.jams], "zweckbetrieb"), ([self.workshops], "ideell"), ([self.workshops], "")]:
+            with self.subTest(major), self.assertRaises(ValidationError):
+                check_categories(categories, major)
+
+    def test_area_of_a_used_category_is_fixed(self):
+        self.workshops.major_category = self.jams.major_category = MajorCategory.IDEELL
+        self.jams.full_clean()
         with self.assertRaises(ValidationError):
-            check_one_per_set([self.workshops, self.sales])
+            self.workshops.full_clean()
 
     def test_tag_is_unique_in_any_case(self):
         with self.assertRaises(ValidationError):
@@ -123,7 +135,7 @@ class ImportTests(TestCase):
         )
 
     def test_membership_fee(self):
-        category = CategorySet.objects.create(name="Set").categories.create(name="Beitrag", automatic_for=Category.MEMBERSHIP_FEE)
+        category = CategorySet.objects.create(name="Set").categories.create(name="Beitrag", major_category="ideell", automatic_for=Category.MEMBERSHIP_FEE)
         user = User.objects.create(username="m")
         profile, _ = Profile.objects.update_or_create(user=user, defaults={"mandatsref": "12-34-5"})
         self.load(export(booking("02.11.2026", "20.00", mandate="12-34-5"), booking("03.11.2026", "20.00", mandate="9-9-9"), booking("04.11.2026", "20.00")))
@@ -171,8 +183,8 @@ class ImportTests(TestCase):
 class OverviewTests(TestCase):
     def setUp(self):
         self.tax = CategorySet.objects.create(name="AfS")
-        self.fee = self.tax.categories.create(name="mb", automatic_for=Category.MEMBERSHIP_FEE)
-        self.honorary = self.tax.categories.create(name="ib_sos2", bundled=True)
+        self.fee = self.tax.categories.create(name="mb", major_category="ideell", automatic_for=Category.MEMBERSHIP_FEE)
+        self.honorary = self.tax.categories.create(name="ib_sos2", major_category="ideell", bundled=True)
         save_plan(make_plan(read_file(export(
             booking("30.10.2026", "10.00", "Oktober"), booking("02.11.2026", "20.00"), booking("03.11.2026", "10.00"),
             booking("04.11.2026", "-5.00", "Miete"), booking("05.11.2026", "-20.00"), booking("06.11.2026", "-10.00", "langer Zweck"),
@@ -223,3 +235,39 @@ class OverviewTests(TestCase):
         self.assertContains(self.client.get(reverse("chairman_index")), reverse("finance_index"))
         Transaction.objects.all().delete()
         self.assertContains(self.client.get(reverse("finance_index")), "Noch keine Buchungen")
+
+    def test_category_sums(self):
+        ideell = make_overview(2026)["areas"][0].tables[0]
+        self.assertEqual([(category.name, amount) for category, amount in ideell.rows], [("ib_sos2", -30), ("mb", 30)])
+        self.assertEqual((ideell.without, ideell.total), (5, 5))
+
+    def test_category_page(self):
+        url = reverse("finance_categories", args=[2026, self.tax.pk, "zweckbetrieb"])
+        self.client.force_login(User.objects.create(username="member"))
+        self.assertEqual(self.client.post(url, {"name": "x"}).status_code, 403)
+        self.client.force_login(User.objects.create(username="board", is_superuser=True))
+        self.assertContains(self.client.post(url, {"name": "kur", "description": "Kurse"}), "Kurse")
+        category = Category.objects.get(name="kur")
+        self.assertEqual((category.major_category, category.active), ("zweckbetrieb", True))
+        self.assertContains(self.client.post(url, {"name": "kur"}), "form_error")  # there already
+        self.assertContains(self.client.post(url, {"name": ""}), "form_error")
+        self.assertContains(self.client.get(url, {"bearbeiten": category.pk}), 'name="category"')
+        self.client.post(url, {"category": category.pk, "name": "kurs", "bundled": "on"})
+        category.refresh_from_db()
+        self.assertEqual((category.name, category.bundled, category.active), ("kurs", True, False))
+        self.client.post(url, {"delete": category.pk, "name": ""})
+        self.assertFalse(Category.objects.filter(name="kurs").exists())
+        # used, and only reached through its own area
+        ideell = reverse("finance_categories", args=[2026, self.tax.pk, "ideell"])
+        self.assertContains(self.client.post(ideell, {"delete": self.fee.pk}), "wird schon verwendet")
+        self.assertEqual(self.client.post(url, {"delete": self.fee.pk}).status_code, 404)
+        response = self.client.post(ideell, {"category": self.fee.pk, "name": "Mitglieder", "automatic_for": "trainer_fee", "active": "on"})
+        self.assertEqual(response.headers.get("HX-Refresh"), "true")
+        self.assertContains(self.client.post(ideell, {"category": self.honorary.pk, "name": "x", "automatic_for": "trainer_fee"}), "form_error")
+
+    def test_new_set(self):
+        self.client.force_login(User.objects.create(username="board", is_superuser=True))
+        for name in ["LSB", "LSB", ""]:
+            self.client.post(reverse("finance_category_set_create", args=[2026]), {"name": name})
+        self.assertEqual(CategorySet.objects.filter(name="LSB").count(), 1)
+        self.assertEqual(len(make_overview(2026)["areas"][0].tables), 2)

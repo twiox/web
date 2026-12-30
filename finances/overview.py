@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from itertools import zip_longest
 
-from .models import Account, CategorySet, MajorCategory, Transaction
+from .models import Account, Category, CategorySet, MajorCategory, Transaction
 
 
 def transaction_years():
@@ -34,6 +34,7 @@ class Area:
     label: str
     has_projects: bool = False
     sets: list = field(default_factory=list)
+    tables: list = field(default_factory=list)  # a CategoryTable per set
 
     @property
     def span(self):
@@ -75,13 +76,52 @@ def end_of_month(day):
     return date(day.year + day.month // 12, day.month % 12 + 1, 1) - timedelta(days=1)
 
 
-def make_overview(year):
-    """{"areas": [Area], "span": columns without the month, "months": [Month], "unsorted": [Transaction]},
-    only months with transactions."""
-    transactions = (
+@dataclass
+class CategoryTable:
+    """The categories a set has in one area, with their sums of the year."""
+
+    year: int
+    category_set: object
+    area: str
+    rows: list  # [(category, sum)]
+    without: object  # the sum of the transactions without a category of this set
+    total: object
+
+    @property
+    def area_label(self):
+        return MajorCategory(self.area).label
+
+
+def year_transactions(year):
+    return (
         Transaction.objects.filter(date__year=year).order_by("date", "pk")
         .select_related("project").prefetch_related("categories__category_set", "project__categories__category_set")
     )
+
+
+def make_category_tables(year, sets, areas, transactions=None):
+    """[CategoryTable] of every area and set."""
+    sums, totals = defaultdict(int), defaultdict(int)
+    for transaction in year_transactions(year) if transactions is None else transactions:
+        totals[transaction.major] += transaction.amount
+        for category in transaction.effective_categories:
+            sums[category.pk] += transaction.amount
+    categories = defaultdict(list)
+    for category in Category.objects.filter(category_set__in=sets):
+        categories[category.major_category, category.category_set_id].append((category, sums[category.pk]))
+    tables = []
+    for area in areas:
+        for category_set in sets:
+            rows = categories[area, category_set.pk]
+            without = totals[area] - sum(amount for _, amount in rows)
+            tables.append(CategoryTable(year, category_set, area, rows, without, totals[area]))
+    return tables
+
+
+def make_overview(year):
+    """{"areas": [Area], "span": columns without the month, "months": [Month], "unsorted": [Transaction]},
+    only months with transactions."""
+    transactions = list(year_transactions(year))
     sets = list(CategorySet.objects.all())
     by_month = defaultdict(lambda: defaultdict(list))
     projects, unsorted = set(), []
@@ -92,6 +132,9 @@ def make_overview(year):
         elif transaction.project_id:
             projects.add(transaction.major)
     areas = [Area(key, label, key in projects, sets) for key, label in MajorCategory.choices]
+    tables = make_category_tables(year, sets, [area.key for area in areas], transactions)
+    for area in areas:
+        area.tables = [table for table in tables if table.area == area.key]
     balances = Balances()
     return {
         "areas": areas,

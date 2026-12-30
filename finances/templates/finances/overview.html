@@ -3,10 +3,12 @@
 {% block navbar2 %}{% include "members/snippets/breadcrumbs.html" %}{% endblock %}
 
 {% block content %}
+{% include "finances/_theme.html" %}
 <section class="member_page finance_page">
     <div class="member_toolbar">
         <h1>Finanzen {{ year }}</h1>
         <a href="{% url 'finance_import' %}" class="table_action table_action--primary"><i class="fas fa-upload"></i> Umsätze importieren</a>
+        <button type="button" class="table_action" data-finance-theme></button>
     </div>
     {% if years|length > 1 %}
     <div class="year_tabs">
@@ -35,7 +37,7 @@
     </details>
     {% endif %}
 
-    {% if overview.months %}
+    {% if not overview.months %}<p class="member_panel__hint">Noch keine Buchungen. Lade eine Umsatzliste der Bank hoch.</p>{% endif %}
     <div class="finance_wrapper">
         <table class="finance_table">
             <thead>
@@ -94,10 +96,26 @@
                 </tr>
             </tbody>
             {% endfor %}
+            <tfoot>
+                {% if overview.months %}<tr class="finance_table__gap" aria-hidden="true"><td class="finance_table__month"></td><td colspan="{{ overview.span }}"></td></tr>{% endif %}
+                <tr>
+                    <th class="finance_table__month">Kategorien</th>
+                    {% for area in overview.areas %}
+                    <td colspan="{{ area.span }}" class="finance_table__first finance_table__categories">
+                        {% for table in area.tables %}{% include "finances/_category_table.html" %}{% endfor %}
+                    </td>
+                    {% endfor %}
+                </tr>
+            </tfoot>
         </table>
     </div>
-    {% else %}
-    <p class="member_panel__hint">Noch keine Buchungen. Lade zuerst eine Umsatzliste der Bank hoch.</p>
-    {% endif %}
+
+    <form method="POST" action="{% url 'finance_category_set_create' year %}" class="category_set_form">
+        {% csrf_token %}
+        <label for="category_set_name">Neues Kategorien-Set</label>
+        <input id="category_set_name" name="name" maxlength="100" required placeholder="z.B. AfS">
+        <button type="submit" class="table_action">Anlegen</button>
+        <span class="member_panel__hint">Wird eine eigene Spalte in jedem Bereich.</span>
+    </form>
 </section>
 {% endblock %}

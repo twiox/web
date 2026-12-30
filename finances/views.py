@@ -5,14 +5,17 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core import signing
 from django.db import transaction
-from django.http import Http404
-from django.shortcuts import redirect, render
+from django.http import Http404, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_POST
 
 from members.breadcrumbs import trail
 from members.roles import board_required
 
 from .importer import FileError, decode, make_plan, read_file, save_plan
-from .overview import make_overview, transaction_years
+from .models import Category, CategorySet, MajorCategory
+from .overview import make_category_tables, make_overview, transaction_years
 
 IMPORT_SALT = "finances.import"
 IMPORT_MAX_MB = 2
@@ -71,5 +74,76 @@ def year_overview(request, year=None):
         raise Http404
     return render(request, "finances/overview.html", {
         **trail(request, "vorstand", f"Finanzen {year}", step="finanzen"),
-        "years": years, "year": year, "overview": make_overview(year),
+        "years": years, "year": year, "overview": make_overview(year), "form": CategoryForm(),
     })
+
+
+class CategoryForm(forms.ModelForm):
+    """A line of a category table; the options are only shown when editing."""
+
+    class Meta:
+        model = Category
+        fields = ["description", "name", "automatic_for", "bundled", "active"]
+        widgets = {
+            "description": forms.TextInput(attrs={"placeholder": "Beschreibung", "aria-label": "Beschreibung"}),
+            "name": forms.TextInput(attrs={"placeholder": "Kürzel", "aria-label": "Kürzel"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk is None:
+            for name in ["automatic_for", "bundled", "active"]:
+                del self.fields[name]
+        elif self.instance.major_category != MajorCategory.IDEELL:
+            del self.fields["automatic_for"]
+        else:
+            self.fields["automatic_for"].choices = [("", "–"), *Category.AUTOMATIC]
+
+    def _get_validation_exclusions(self):
+        # set and area come from the page; without this the unique constraints would not be checked
+        return super()._get_validation_exclusions() - {"category_set", "major_category"}
+
+
+@login_required
+@board_required
+def category_table(request, year, set_pk, area):
+    """One category table below the year's table (htmx): add, edit (?bearbeiten=<pk>) and delete categories."""
+    category_set = get_object_or_404(CategorySet, pk=set_pk)
+    if area not in MajorCategory.values:
+        raise Http404
+    categories = category_set.categories.filter(major_category=area)
+    editing, error = None, ""
+    if pk := request.POST.get("category") or request.GET.get("bearbeiten"):
+        editing = get_object_or_404(categories, pk=pk if pk.isdigit() else 0)
+    instance = editing or Category(category_set=category_set, major_category=area)
+    form = CategoryForm(instance=instance)
+    if request.method == "POST" and (pk := request.POST.get("delete")):
+        category = get_object_or_404(categories, pk=pk if pk.isdigit() else 0)
+        if category.in_use:
+            error = f"„{category.name}“ wird schon verwendet und kann nur ausgeblendet werden."
+        else:
+            category.delete()
+    elif request.method == "POST":
+        form = CategoryForm(request.POST, instance=instance)
+        if form.is_valid():
+            used = editing and editing.in_use
+            form.save()
+            editing, form = None, CategoryForm()
+            if used:  # it is also shown in the table above
+                return HttpResponse(headers={"HX-Refresh": "true"})
+    table, = make_category_tables(year, [category_set], [area])
+    return render(request, "finances/_category_table.html", {"table": table, "form": form, "editing": editing, "error": error})
+
+
+@login_required
+@board_required
+@require_POST
+def category_set_create(request, year):
+    """A new set is a new column in every area."""
+    form = forms.modelform_factory(CategorySet, fields=["name"])(request.POST)
+    if form.is_valid():
+        form.save()
+        messages.add_message(request, messages.SUCCESS, "Kategorien-Set angelegt")
+    else:
+        messages.add_message(request, messages.ERROR, "Bitte einen Namen eingeben, den es noch nicht gibt")
+    return redirect(reverse("finance_index") if year not in transaction_years() else reverse("finance_year", args=[year]))

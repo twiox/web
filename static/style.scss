@@ -3988,6 +3988,13 @@ section.finance_page, .frame:has(> .finance_page){
     &__check > *{
         border-bottom: 4px solid $primary_bg;
     }
+    // space between the months and the categories, looks like the page behind the table
+    .finance_table__gap td{
+        height: 60px;
+        padding: 0;
+        border-right: 0;
+        background-color: $secondary_bg;
+    }
 }
 .finance_check{
     position: sticky;  // stays in view while the table scrolls sideways
@@ -4005,6 +4012,138 @@ section.finance_page, .frame:has(> .finance_page){
         &--ok{
             background-color: #6ab04c;
             color: white;
+        }
+    }
+}
+// the categories of an area below its columns
+.finance_table td.finance_table__categories{
+    padding: $padding_big $padding_small;
+    vertical-align: top;
+}
+.category_table{
+    margin-bottom: $padding_big;
+    table{
+        width: 100%;
+        border-collapse: collapse;
+    }
+    th, td{
+        padding: 3px 8px;
+        border: 1px solid $quartiary_bg;
+    }
+    // the sticky headings are only for the big table
+    .finance_table & thead th{
+        position: static;
+        height: auto;
+    }
+    tfoot td{
+        font-weight: bold;
+    }
+    input:not([type=checkbox]), select{
+        width: 100%;
+        min-width: 80px;
+        padding: 2px 6px;
+        background-color: $secondary_bg;
+    }
+    &__actions{
+        width: 1%;
+        button{
+            padding: 0 5px;
+            background: none;
+            cursor: pointer;
+        }
+    }
+    &__options label{
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-right: $padding_medium;
+    }
+    &__inactive td{
+        color: grey;
+    }
+}
+.category_set_form{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $padding_small;
+    margin-top: $padding_big;
+    input{
+        padding: 4px $padding_small;
+        background-color: $tertiary_bg;
+    }
+}
+
+// light mode of the finance pages, like a spreadsheet (finances/_theme.html); the navigation stays dark
+.finance_light{
+    $text: #1f1f1f;
+    $line: #c4c4c4;
+    $head: #d9d9d9;
+    $muted: #6b6b6b;
+    $link: #0563c1;
+    .content_wrapper{
+        background-color: #f3f3f3;
+    }
+    .finance_page{
+        *{
+            color: $text;
+        }
+        table *:not(i){  // i: the icons have their own font
+            font-family: Arial, Helvetica, sans-serif;
+        }
+        a:not(.table_action){
+            color: $link;
+        }
+        small, .member_panel__hint, .finance_table__label--bank, .category_table__inactive td{
+            color: $muted;
+        }
+        .form_error, td.finance_table__amount--negative, td.transaction_table__amount--out{
+            color: #c00000;
+        }
+        td.transaction_table__amount--in{
+            color: #2e7d32;
+        }
+        small.transaction_table__hint{
+            color: #8a6100;
+        }
+        .table_action--primary, .table_action--primary *, .table_action:hover, .finance_check__result--ok{
+            color: white;
+        }
+        .finance_check__result--ok{
+            background-color: #38761d;
+        }
+        .session_card, .archive_month summary, .member_table_wrapper, .finance_table, .member_table tbody tr:hover{
+            background-color: white;
+        }
+        .finance_table, .member_table{
+            font-size: 0.8rem;
+            th, td{
+                border-right: 1px solid $line;
+                border-bottom: 1px solid $line;
+            }
+            thead th, th.finance_table__month{
+                background-color: $head;
+            }
+            .finance_table__first, th.finance_table__area{
+                border-left: 2px solid $text;
+            }
+        }
+        .finance_table__sum td{
+            background-color: #efefef;
+        }
+        .finance_table__check > *{
+            border-bottom: 2px solid $text;
+        }
+        .finance_table .finance_table__gap td{
+            border-right: 0;
+            background-color: #f3f3f3;
+        }
+        .category_table th, .category_table td{
+            border: 1px solid $line;
+        }
+        input, select{
+            background-color: white;
+            border: 1px solid $line;
         }
     }
 }

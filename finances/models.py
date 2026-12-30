@@ -35,14 +35,16 @@ class CategorySet(models.Model):
 
 
 class Category(models.Model):
-    """One category of a set."""
+    """One category (tag) of a set; it belongs to one of the four areas and is only offered there."""
 
     # what the import recognises by itself; it then assigns the category marked for it in every set
     MEMBERSHIP_FEE, TRAINER_FEE = "membership_fee", "trainer_fee"
     AUTOMATIC = [(MEMBERSHIP_FEE, "Mitgliedsbeiträge"), (TRAINER_FEE, "TAE")]
 
     category_set = models.ForeignKey(CategorySet, on_delete=models.PROTECT, related_name="categories", verbose_name="Set")
-    name = models.CharField("Name", max_length=150)
+    major_category = models.CharField("Bereich", max_length=20, choices=MajorCategory.choices)
+    name = models.CharField("Kürzel", max_length=150)
+    description = models.CharField("Beschreibung", max_length=200, blank=True)
     # null instead of "": only one category per set for each, but any number without
     automatic_for = models.CharField("Automatisch für", max_length=20, choices=AUTOMATIC, null=True, blank=True)
     bundled = models.BooleanField(
@@ -56,9 +58,17 @@ class Category(models.Model):
         verbose_name_plural = "Kategorien"
         ordering = ["category_set__name", "name"]
         constraints = [
-            models.UniqueConstraint(fields=["category_set", "name"], name="unique_category_name"),
+            models.UniqueConstraint(fields=["category_set", "major_category", "name"], name="unique_category_name"),
             models.UniqueConstraint(fields=["category_set", "automatic_for"], name="unique_category_automatic"),
         ]
+
+    def clean(self):
+        super().clean()
+        if self.automatic_for and self.major_category != MajorCategory.IDEELL:
+            raise ValidationError({"automatic_for": "Mitgliedsbeiträge und TAE gehören zum Ideellen Bereich."})
+        old = Category.objects.filter(pk=self.pk).first() if self.pk else None
+        if old and old.major_category != self.major_category and old.in_use:
+            raise ValidationError({"major_category": "Die Kategorie wird schon verwendet, ihr Bereich kann nicht mehr geändert werden."})
 
     @property
     def is_bundled(self):
@@ -76,10 +86,13 @@ class Category(models.Model):
         return f"{self.category_set}: {self.name}"
 
 
-def check_one_per_set(categories):
-    """For the forms: two categories of one set would count a transaction twice in that set's sums."""
+def check_categories(categories, major):
+    """For the forms: the categories have to belong to the area, and two of one set would count a
+    transaction twice in that set's sums."""
     seen = {}
     for category in categories:
+        if category.major_category != major:
+            raise ValidationError(f"„{category}“ gehört zum Bereich {category.get_major_category_display()}.")
         other = seen.setdefault(category.category_set_id, category)
         if other != category:
             raise ValidationError(f"Nur eine Kategorie pro Set: „{other}“ und „{category}“ gehen nicht zusammen.")
@@ -224,9 +237,10 @@ class Transaction(Categorized):
 
     @property
     def effective_categories(self):
-        """One category per set: the own one, else the project's."""
-        by_set = {c.category_set_id: c for c in self.project.categories.all()} if self.project else {}
-        by_set.update({c.category_set_id: c for c in self.categories.all()})
+        """One category per set: the own one, else the project's. Without the ones of other areas, e.g.
+        of the project if the transaction has another area."""
+        candidates = [*(self.project.categories.all() if self.project else []), *self.categories.all()]
+        by_set = {c.category_set_id: c for c in candidates if c.major_category == self.major}
         return sorted(by_set.values(), key=lambda c: (c.category_set.name, c.name))
 
     def __str__(self):
