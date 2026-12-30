@@ -27,6 +27,7 @@ PAGES = {
     "daten": ("Meine Daten", "trainer_data"),
     "anmeldungen": ("Anmeldungen", "tester_list"),
     "finanzen": ("Finanzen", "finance_index"),
+    "projekte": ("Finanzprojekte", "finance_projects"),
     "rechnungen": ("Trainingsstunden & Rechnungen", "trainingsession_list"),
     "trainerliste": ("Trainerliste", "trainer_list"),
     "mitgliederliste": ("Mitgliederliste", "member_list"),  # the board's dashboard is below it

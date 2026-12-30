@@ -3,7 +3,7 @@ from itertools import groupby
 from pathlib import Path
 from uuid import uuid4
 
-from django.db import models
+from django.db import models, transaction
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator, MinValueValidator
 from django.db.models import Q
@@ -15,6 +15,7 @@ from PIL import Image as Img, ImageOps
 from django.templatetags.static import static
 from django.utils.safestring import mark_safe
 
+from finances.models import Project
 from .event_content import render_content
 
 PROFILE_PLACEHOLDER = "media/profile_placeholder.svg"
@@ -248,7 +249,7 @@ class Event(SignupRules, EventDescription, AgeRange):
     )
     # shown above the own description; not copied, so changes and images stay in one place
     show_public_description = models.BooleanField("Öffentliche Beschreibung anzeigen", default=False)
-    # links the event to its bank transactions, see finances.models.Project
+    # links the event to its bank transactions; created when saving, only used in the finances
     project = models.ForeignKey(
         "finances.Project", on_delete=models.SET_NULL, null=True, blank=True, related_name="events", verbose_name="Projekt (Finanzen)"
     )
@@ -258,6 +259,18 @@ class Event(SignupRules, EventDescription, AgeRange):
     # if we query over events, we want the most recent one firsthand
     class Meta:
         ordering = ["start_date"]
+
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        """Every event gets a project in the finances, which its public event shares. It is only created here:
+        later changes of the event don't touch it, its tag may already be used in bank transfers."""
+        if self.project is None and self.start_date and kwargs.get("update_fields") is None:
+            shared = self.public_event.project if self.public_event else None
+            self.project = shared or Project.objects.create_for_event(self.title, self.start_date)
+        super().save(*args, **kwargs)
+        if self.public_event and self.project and self.public_event.project_id != self.project_id:
+            self.public_event.project = self.project
+            self.public_event.save(update_fields=["project"])
 
     # This we need to return the url on creating a new event
     def get_absolute_url(self):

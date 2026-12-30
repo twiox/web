@@ -5,16 +5,18 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core import signing
 from django.db import transaction
+from django.db.models import Count, Q, Sum
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from accounts.forms import MdcFormMixin
 from members.breadcrumbs import trail
 from members.roles import board_required
 
 from .importer import FileError, decode, make_plan, read_file, save_plan
-from .models import Category, CategorySet, MajorCategory, Project, Transaction
+from .models import Category, CategorySet, MajorCategory, Project, Transaction, check_categories
 from .overview import make_category_tables, make_choices, make_overview, transaction_years
 
 IMPORT_SALT = "finances.import"
@@ -256,3 +258,87 @@ def category_set_create(request, year):
     else:
         messages.add_message(request, messages.ERROR, "Bitte einen Namen eingeben, den es noch nicht gibt")
     return redirect(reverse("finance_index") if year not in transaction_years() else reverse("finance_year", args=[year]))
+
+
+class ProjectForm(MdcFormMixin, forms.ModelForm):
+    """A project with one dropdown per category set."""
+
+    class Meta:
+        model = Project
+        fields = ["name", "tag", "major_category", "active", "notes"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["active"].widget.attrs.pop("class", None)  # rendered as a chip
+        self.fields["notes"].widget.attrs["rows"] = 3
+        own = {category.category_set_id: category for category in self.instance.categories.all()} if self.instance.pk else {}
+        self.set_names = []
+        for category_set in CategorySet.objects.all():
+            current = own.get(category_set.pk)
+            categories = category_set.categories.filter(Q(active=True) | Q(pk=current.pk if current else None))
+            # by area; the page only shows the ones of the chosen area
+            groups = [(label, [(c.pk, c.name) for c in categories if c.major_category == area]) for area, label in MajorCategory.choices]
+            field = forms.TypedChoiceField(
+                label=category_set.name, required=False, initial=current.pk if current else "", empty_value=None,
+                coerce={str(c.pk): c for c in categories}.get, choices=[("", "–"), *(group for group in groups if group[1])],
+            )
+            field.widget.attrs.update({"class": self.fields["major_category"].widget.attrs.get("class", ""), "data-by-area": ""})
+            name = f"set_{category_set.pk}"
+            self.fields[name] = field
+            self.set_names.append(name)
+
+    @property
+    def set_fields(self):
+        return [self[name] for name in self.set_names]
+
+    def clean(self):
+        data = super().clean()
+        self.categories = [data[name] for name in self.set_names if data.get(name)]
+        check_categories(self.categories, data.get("major_category", ""))
+        return data
+
+    def save(self, commit=True):
+        project = super().save(commit)
+        project.categories.set(self.categories)
+        return project
+
+
+@login_required
+@board_required
+def project_list(request):
+    """All projects with the balance of their transactions, over all years."""
+    projects = (
+        Project.objects.annotate(balance=Sum("transactions__amount"), count=Count("transactions"))
+        .prefetch_related("categories__category_set", "events", "public_events").order_by("-active", "-tag")
+    )
+    return render(request, "finances/project_list.html", {
+        **trail(request, "vorstand/finanzen", "Finanzprojekte", step="projekte", fixed=True), "projects": projects,
+    })
+
+
+@login_required
+@board_required
+def project_edit(request, pk=None):
+    """Create, edit or delete a project. The ones of events are created with the event (members.models.Event)."""
+    project = get_object_or_404(Project, pk=pk) if pk else None
+    events = project.linked_events if project else []
+    # events would only create it again
+    deletable = project and not events and not project.transactions.exists()
+    title = project.tag if project else "Neues Finanzprojekt"
+    form = ProjectForm(request.POST or None, instance=project)
+    if request.method == "POST" and "delete" in request.POST:
+        if deletable:
+            project.delete()
+            messages.add_message(request, messages.SUCCESS, "Finanzprojekt gelöscht")
+        else:
+            messages.add_message(request, messages.ERROR, "Es gibt schon Buchungen oder eine Veranstaltung dazu")
+        return redirect("finance_projects")
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            form.save()
+        messages.add_message(request, messages.SUCCESS, "Finanzprojekt gespeichert")
+        return redirect("finance_projects")
+    return render(request, "finances/project_form.html", {
+        **trail(request, "vorstand/finanzen/projekte", title, fixed=True),
+        "form": form, "title": title, "events": events, "deletable": deletable,
+    })

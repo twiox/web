@@ -1,5 +1,5 @@
 {# the months and categories of a year; loaded again after sorting (htmx), then with the number of unsorted transactions #}
-<template id="options_projects">{% for project in overview.projects %}<option value="{{ project.pk }}">{{ project.name }}</option>{% endfor %}</template>
+<template id="options_projects">{% for project in overview.projects %}<option value="{{ project.pk }}">{{ project.tag }}</option>{% endfor %}</template>
 <table class="finance_table">
     <thead>
         <tr>
@@ -31,10 +31,10 @@
                 <select name="project" autocomplete="off" data-options="options_projects" aria-label="Projekt: {{ line.label }}"
                         hx-post="{% url 'finance_transaction_project' line.transaction.pk %}" hx-swap="none">
                     <option value="">–</option>
-                    {% if line.project %}<option value="{{ line.project.pk }}" selected>{{ line.project.name }}</option>{% endif %}
+                    {% if line.project %}<option value="{{ line.project.pk }}" selected>{{ line.project.tag }}</option>{% endif %}
                 </select>
             </td>
-            {% else %}<td>{{ line.project.name|default:"" }}</td>{% endif %}
+            {% else %}<td>{{ line.project.tag|default:"" }}</td>{% endif %}
             {% endif %}
             {% if line.group %}
             <td class="finance_table__label">

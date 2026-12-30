@@ -52,15 +52,6 @@
                         {% include "accounts/snippets/field.html" with field=form.deadline %}
                     </div>
                 </div>
-                {% if form.project %}
-                <div class="session_card">
-                    <h3>Finanzen</h3>
-                    <div class="member_fields member_fields--wide">
-                        {% include "accounts/snippets/field.html" with field=form.project %}
-                    </div>
-                    <p class="member_panel__hint">Optional. Ordnet die Buchungen des Projekts dieser Veranstaltung zu. Nur für den Vorstand sichtbar.</p>
-                </div>
-                {% endif %}
             </div>
 
             <div class="session_card">

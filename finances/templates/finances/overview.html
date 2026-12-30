@@ -9,6 +9,7 @@
     <div class="member_toolbar">
         <h1>Finanzen {{ year }}</h1>
         <a href="{% url 'finance_import' %}" class="table_action table_action--primary"><i class="fas fa-upload"></i> Umsätze importieren</a>
+        <a href="{% url 'finance_projects' %}" class="table_action">Finanzprojekte</a>
         <button type="button" class="table_action" data-finance-theme></button>
     </div>
     {% if years|length > 1 %}

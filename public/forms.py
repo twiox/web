@@ -1,6 +1,6 @@
 from django import forms
 from accounts.forms import MdcFormMixin, date_widget
-from members.forms import EventContentMixin, limit_projects
+from members.forms import EventContentMixin
 from members.models import calculate_age
 from members.models import Session
 from trainer.models import TrainingSessionParticipant
@@ -190,7 +190,7 @@ class PublicEventEditForm(EventContentMixin, MdcFormMixin, forms.ModelForm):
         fields = [
             "title", "place", "base_costs", "hinweis", "info_only", "start_date", "end_date", "deadline",
             "header_picture", "thumbnail_long", "teilnahmebedingungen", "datenschutz", "einverstaendnis",
-            "capture", "content", "project",
+            "capture", "content",
         ]
         labels = {
             "title": "Titel",
@@ -208,7 +208,6 @@ class PublicEventEditForm(EventContentMixin, MdcFormMixin, forms.ModelForm):
         for name in ["place", "base_costs", *self.IMAGES]:
             self.fields[name].required = True
         self.fields["capture"].widget.attrs["rows"] = 3
-        limit_projects(self)
         for name in ["info_only", "create_internal"]:
             self.fields[name].widget.attrs.pop("class", None)  # rendered as chips
         if self.instance.pk:

@@ -7,7 +7,8 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 
-from members.models import Profile, Trainer
+from members.models import Event, Profile, Trainer
+from public.models import PublicEvent
 from trainer.models import TrainingSessionInvoice
 
 from .importer import COLUMNS, FileError, make_plan, read_file, save_plan, update_balances
@@ -366,3 +367,75 @@ class OverviewTests(TestCase):
             self.client.post(reverse("finance_category_set_create", args=[2026]), {"name": name})
         self.assertEqual(CategorySet.objects.filter(name="LSB").count(), 1)
         self.assertEqual(len(make_overview(2026)["areas"][0].tables), 2)
+
+
+class ProjectTests(TestCase):
+    def setUp(self):
+        self.board = User.objects.create(username="board", is_superuser=True)
+        self.client.force_login(self.board)
+
+    def event(self, title="Jam in Halle", **kwargs):
+        return Event.objects.create(title=title, start_date=datetime(2026, 11, 7), **kwargs)
+
+    def test_event_gets_a_project(self):
+        event = self.event()
+        self.assertEqual((event.project.name, event.project.tag), ("Jam in Halle", "2026-11_Jam-in-Halle"))
+        # it stays as it is when the event changes
+        event.title, event.start_date = "Jam", datetime(2026, 12, 1)
+        event.save()
+        self.assertEqual(Project.objects.get().tag, "2026-11_Jam-in-Halle")
+
+    def test_event_tags(self):
+        for title, tag in [
+            ("Workshop: Über Mauern & Zäune!", "2026-11_Workshop-Ueber-Mauern-Zaeune"), ("jam in halle", "2026-11_jam-in-halle"),
+            ("Jam in Halle", "2026-11_Jam-in-Halle-2"), ("Jam in Halle", "2026-11_Jam-in-Halle-3"), ("???", "2026-11_Event"),
+            ("x" * 100, "2026-11_" + "x" * 32), ("x" * 100, "2026-11_" + "x" * 29 + "-2"),
+        ]:
+            with self.subTest(title):
+                project = self.event(title).project
+                self.assertEqual(project.tag, tag)
+                project.full_clean()
+
+    def test_public_event_shares_it(self):
+        public = PublicEvent.objects.create(title="Jam")
+        self.assertIsNone(public.project)
+        event = self.event(public_event=public)
+        public.refresh_from_db()
+        self.assertEqual(public.project, event.project)
+        self.assertEqual(event.project.linked_events, [event])
+        # and the other way round
+        project = Project.objects.create(name="Alt", tag="alt")
+        self.assertEqual(self.event(public_event=PublicEvent.objects.create(title="B", project=project)).project, project)
+
+    def test_event_page(self):
+        data = {"title": "Jam", "costs": "0", "place": "Leipzig", "start_date": "2026-11-07", "end_date": "2026-11-07", "deadline": "2026-11-01"}
+        self.assertNotContains(self.client.get(reverse("event_create")), "Finanzen")
+        self.client.post(reverse("event_create"), data)
+        self.assertEqual(Event.objects.get().project.tag, "2026-11_Jam")
+
+    def test_pages(self):
+        tax = CategorySet.objects.create(name="AfS")
+        course = tax.categories.create(name="kurs", major_category="zweckbetrieb")
+        fee = tax.categories.create(name="mb", major_category="ideell")
+        create, name = reverse("finance_project_create"), f"set_{tax.pk}"
+        data = {"name": "Matten", "tag": "2026-11_Matten", "major_category": "zweckbetrieb", "active": "on", name: course.pk}
+        self.assertContains(self.client.post(create, {**data, name: fee.pk}), "gehört zum Bereich")
+        self.assertContains(self.client.post(create, {**data, "tag": "neue Matten"}), "keine Leerzeichen")
+        self.assertEqual(Project.objects.count(), 0)
+        self.client.post(create, data)
+        project = Project.objects.get()
+        self.assertEqual((project.major_category, list(project.categories.all())), ("zweckbetrieb", [course]))
+        edit = reverse("finance_project_edit", args=[project.pk])
+        self.assertContains(self.client.get(edit), f'<option value="{course.pk}" selected>')
+        self.client.post(edit, {**data, name: "", "major_category": ""})
+        project.refresh_from_db()
+        self.assertEqual((project.major_category, project.categories.count()), ("", 0))
+        self.assertContains(self.client.get(reverse("finance_projects")), "Noch kein Bereich")
+        # only unused ones can be deleted
+        of_event = self.event().project
+        for pk in [project.pk, of_event.pk]:
+            self.client.post(reverse("finance_project_edit", args=[pk]), {"delete": ""})
+        self.assertEqual(Project.objects.get(), of_event)
+        self.client.force_login(User.objects.create(username="member"))
+        for url in [reverse("finance_projects"), create, reverse("finance_project_edit", args=[of_event.pk])]:
+            self.assertEqual(self.client.get(url).status_code, 403)

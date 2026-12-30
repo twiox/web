@@ -1,0 +1,39 @@
+{% extends "members/base.html" %}
+{# the projects of the finances; finances/views.py #}
+{% block navbar2 %}{% include "members/snippets/breadcrumbs.html" %}{% endblock %}
+
+{% block content %}
+{% include "finances/_theme.html" %}
+<section class="member_page finance_page">
+    <div class="member_toolbar">
+        <h1>Finanzprojekte</h1>
+        <a href="{% url 'finance_project_create' %}" class="table_action table_action--primary"><i class="fas fa-plus"></i> Neues Finanzprojekt</a>
+        <button type="button" class="table_action" data-finance-theme></button>
+    </div>
+    <p class="member_panel__hint">
+        Finanzprojekte fassen Buchungen zusammen und sind nur hier in den Finanzen sichtbar. Jede interne Veranstaltung bekommt beim Speichern
+        automatisch eins; hier legst du nur Projekte ohne Veranstaltung an.
+    </p>
+    <div class="member_table_wrapper tertiary_bg">
+        <table class="member_table member_table--static transaction_table">
+            <thead><tr><th>Kürzel</th><th>Name</th><th>Veranstaltung</th><th>Bereich</th><th>Kategorien</th><th>Buchungen</th><th>Bilanz</th><th></th></tr></thead>
+            <tbody>
+            {% for project in projects %}
+                <tr>
+                    <td><a href="{% url 'finance_project_edit' project.pk %}">{{ project.tag }}</a></td>
+                    <td class="transaction_table__text">{{ project.name }}{% if not project.active %} <small>Nicht mehr auswählbar</small>{% endif %}</td>
+                    <td class="transaction_table__text">{% for event in project.linked_events %}<a href="{{ event.get_absolute_url }}">{{ event.title }}</a>{% if not forloop.last %}, {% endif %}{% empty %}–{% endfor %}</td>
+                    <td>{% if project.major_category %}{{ project.get_major_category_display }}{% else %}<small class="transaction_table__hint">Noch kein Bereich</small>{% endif %}</td>
+                    <td class="transaction_table__text">{% for category in project.categories.all %}{{ category }}{% if not forloop.last %}, {% endif %}{% empty %}–{% endfor %}</td>
+                    <td>{{ project.count }}</td>
+                    <td class="transaction_table__amount{% if project.balance < 0 %} transaction_table__amount--out{% elif project.balance %} transaction_table__amount--in{% endif %}">{{ project.balance|default:0|floatformat:"2g" }} €</td>
+                    <td><a href="{% url 'finance_project_edit' project.pk %}" title="Bearbeiten"><i class="fas fa-pen"></i></a></td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="8">Noch keine Finanzprojekte</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

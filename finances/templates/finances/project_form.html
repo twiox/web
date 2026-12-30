@@ -1,0 +1,58 @@
+{% extends "members/base.html" %}
+{# a project of the finances; finances/views.py #}
+{% block navbar2 %}{% include "members/snippets/breadcrumbs.html" %}{% endblock %}
+
+{% block content %}
+<section class="member_page">
+    <div class="member_toolbar"><h1>{{ title }}</h1></div>
+    {% if events %}
+    <p class="member_panel__hint">
+        Gehört zur Veranstaltung {% for event in events %}<a href="{{ event.get_absolute_url }}">{{ event.title }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.
+        Änderungen hier ändern die Veranstaltung nicht – und umgekehrt.
+    </p>
+    {% endif %}
+    <form method="POST">
+        {% csrf_token %}
+        {% for error in form.non_field_errors %}<p class="form_error">{{ error }}</p>{% endfor %}
+        <div class="session_card">
+            <h3>Projekt</h3>
+            <div class="member_fields member_fields--wide">
+                {% include "accounts/snippets/field.html" with field=form.name %}
+                {% include "accounts/snippets/field.html" with field=form.tag %}
+            </div>
+            <p class="member_panel__hint">Kürzel: {{ form.tag.help_text }} Zum Beispiel 2026-11_Neue-Matten.</p>
+            {% include "accounts/snippets/field.html" with field=form.notes %}
+            <div class="chip_list"><label class="toggle_chip">{{ form.active }}<span>In der Tabelle auswählbar</span></label></div>
+        </div>
+        <div class="session_card">
+            <h3>Bereich und Kategorien</h3>
+            <p class="member_panel__hint">Gelten für alle Buchungen des Projekts, solange bei der Buchung nichts anderes gewählt ist.</p>
+            <div class="member_fields">
+                {% include "accounts/snippets/field.html" with field=form.major_category %}
+                {% for field in form.set_fields %}{% include "accounts/snippets/field.html" %}{% endfor %}
+            </div>
+        </div>
+        <div class="table_actions">
+            <button type="submit" class="table_action table_action--primary">Speichern</button>
+            <a class="table_action" href="{{ back_url }}">Abbrechen</a>
+            {% if deletable %}<button type="submit" name="delete" formnovalidate class="table_action table_action--danger" onclick="return confirm('Finanzprojekt wirklich löschen?')">Löschen</button>{% endif %}
+        </div>
+    </form>
+</section>
+<script>
+    // only the categories of the chosen area
+    (function () {
+        const area = document.querySelector('[name=major_category]');
+        function update() {
+            const label = area.value && area.selectedOptions[0].label;
+            document.querySelectorAll('[data-by-area]').forEach((select) => {
+                select.querySelectorAll('optgroup').forEach((group) => { group.hidden = group.disabled = group.label !== label; });
+                const group = select.selectedOptions[0]?.closest('optgroup');
+                if (group && group.disabled) select.value = '';
+            });
+        }
+        area.addEventListener('change', update);
+        update();
+    })();
+</script>
+{% endblock %}

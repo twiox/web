@@ -3886,6 +3886,10 @@ label.mdc-text-field--filled.mdc-text-field--disabled{
 
 /* Finances: bank transactions */
 .transaction_table{
+    a{
+        padding: 0;
+        font-size: inherit;
+    }
     td.transaction_table__text{
         white-space: normal;  // .member_table td keeps everything on one line
         overflow-wrap: anywhere;

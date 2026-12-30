@@ -43,7 +43,7 @@
                     <td class="transaction_table__text">
                         {% if row.assigned %}
                             {{ transaction.major_label|default:"Ohne Bereich" }}{% for category in row.categories %} · {{ category }}{% endfor %}
-                            {% if transaction.project %}<small>Projekt: {{ transaction.project.name }}</small>{% endif %}
+                            {% if transaction.project %}<small>Projekt: {{ transaction.project.tag }}</small>{% endif %}
                             {% if transaction.profile %}<small>{{ transaction.profile.user.get_full_name }}</small>{% endif %}
                             {% if transaction.trainer_invoice %}<small>Abrechnung vom {{ transaction.trainer_invoice.date_billed|date:"d.m.Y" }}</small>{% endif %}
                         {% else %}<small>offen</small>{% endif %}

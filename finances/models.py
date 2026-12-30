@@ -2,6 +2,9 @@
 
 Transactions come from the bank's transaction list (CSV). IBANs are not stored, the names are enough.
 """
+import re
+import unicodedata
+
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import F, Value
@@ -104,8 +107,25 @@ class Categorized(models.Model):
         abstract = True
 
 
+class ProjectManager(models.Manager):
+    def create_for_event(self, title, day):
+        """With a tag like "2026-11_Jam-in-Halle"; a number is added if it is taken."""
+        # as it is typed into bank transfers: no spaces and umlauts
+        name = title.translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue", "ß": "ss"}))
+        name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+        name = re.sub("[^A-Za-z0-9]+", "-", name).strip("-") or "Event"
+        length = Project._meta.get_field("tag").max_length
+        base = tag = f"{day:%Y-%m}_{name}"[:length].rstrip("-")
+        number = 2
+        while self.filter(tag__iexact=tag).exists():
+            tag = f"{base[:length - 3].rstrip('-')}-{number}"
+            number += 1
+        return self.create(name=title, tag=tag)
+
+
 class Project(Categorized):
-    """Something money is spent on or earned with, e.g. an event. Events and transactions link to it.
+    """A bundle of transactions in the finances, not to be confused with an event: every event gets one when it is
+    saved (members.models.Event), the others are created in the finances. All are only edited there.
 
     Its categories are the default for its transactions; a transaction can have its own instead.
     """
@@ -119,9 +139,17 @@ class Project(Categorized):
     active = models.BooleanField("Aktiv", default=True)
 
     class Meta:
-        verbose_name = "Projekt"
-        verbose_name_plural = "Projekte"
-        ordering = ["name"]
+        verbose_name = "Finanzprojekt"
+        verbose_name_plural = "Finanzprojekte"
+        ordering = ["-tag"]  # they start with the month: newest first
+
+    objects = ProjectManager()
+
+    @property
+    def linked_events(self):
+        """The events it belongs to; a public event only if it has no internal one."""
+        internal = list(self.events.all())
+        return internal + [event for event in self.public_events.all() if event.pk not in {i.public_event_id for i in internal}]
 
     def clean(self):
         super().clean()
