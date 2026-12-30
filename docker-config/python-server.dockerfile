@@ -17,6 +17,7 @@ RUN uv pip install gunicorn
 
 # copy code and prepare build
 COPY accounts accounts
+COPY finances finances
 COPY media media
 COPY members members
 COPY public public
