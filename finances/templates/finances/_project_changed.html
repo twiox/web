@@ -1,0 +1,2 @@
+{% for table in tables %}{% include "finances/_category_table.html" %}{% endfor %}
+{% for choice in choices %}{% include "finances/_choice.html" with area=transaction.major %}{% endfor %}

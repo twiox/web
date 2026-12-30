@@ -14,8 +14,8 @@ from members.breadcrumbs import trail
 from members.roles import board_required
 
 from .importer import FileError, decode, make_plan, read_file, save_plan
-from .models import Category, CategorySet, MajorCategory, Transaction
-from .overview import make_category_tables, make_overview, transaction_years
+from .models import Category, CategorySet, MajorCategory, Project, Transaction
+from .overview import make_category_tables, make_choices, make_overview, transaction_years
 
 IMPORT_SALT = "finances.import"
 IMPORT_MAX_MB = 2
@@ -133,6 +133,58 @@ def transaction_category(request, pk, set_pk):
         return HttpResponse(headers={"HX-Trigger": "finance-changed"})
     table, = make_category_tables(booking.date.year, [category_set], [booking.major])
     return render(request, "finances/_category_table.html", {"table": table, "form": CategoryForm(), "oob": True})
+
+
+@login_required
+@board_required
+@require_POST
+def transaction_description(request, pk):
+    """The own text for the table (htmx). Empty: the bank's purpose is shown."""
+    booking = get_object_or_404(Transaction, pk=pk)
+    form = forms.modelform_factory(Transaction, fields=["description"])(request.POST, instance=booking)
+    if not form.is_valid():  # the field in the table allows no more than the model
+        return HttpResponse(status=400)
+    form.save()
+    return HttpResponse(status=204)
+
+
+@login_required
+@board_required
+@require_POST
+def transaction_receipt(request, pk):
+    """The link to the receipt in the Nextcloud (htmx), answers with its cell. Empty removes it."""
+    booking = get_object_or_404(Transaction, pk=pk)
+    form = forms.modelform_factory(Transaction, fields=["invoice_link"])(request.POST, instance=booking)
+    if form.is_valid():
+        form.save()
+        return render(request, "finances/_receipt.html", {"transaction": booking})
+    booking.refresh_from_db()  # the form has put the wrong link into it
+    return render(request, "finances/_receipt.html", {"transaction": booking, "wrong": request.POST.get("invoice_link", "")})
+
+
+@login_required
+@board_required
+@require_POST
+def transaction_project(request, pk):
+    """The project of a transaction in the table (htmx). It stays in its area; the project's categories change,
+    so the answer has its dropdowns and the category tables of the area."""
+    booking = get_object_or_404(Transaction.objects.select_related("project"), pk=pk)
+    project, major = None, booking.major
+    if chosen := request.POST.get("project"):
+        project = get_object_or_404(Project, pk=chosen if chosen.isdigit() else 0)
+        if not project.active and project != booking.project:
+            raise Http404
+    booking.project = project
+    if booking.major != major:  # it came from the old project
+        booking.major_category = major
+    booking.save(update_fields=["project", "major_category"])
+    if not booking.major:
+        return HttpResponse(headers={"HX-Trigger": "finance-changed"})
+    sets = list(CategorySet.objects.all())
+    return render(request, "finances/_project_changed.html", {
+        "tables": make_category_tables(booking.date.year, sets, [booking.major]), "form": CategoryForm(),
+        "transaction": booking, "choices": make_choices(booking, sets), "oob": True,
+    })
 
 
 class CategoryForm(forms.ModelForm):

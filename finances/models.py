@@ -224,6 +224,16 @@ class Transaction(Categorized):
         return self.sender if self.amount > 0 else self.recipient
 
     @property
+    def bank_label(self):
+        return self.purpose or self.counterparty or "–"
+
+    @property
+    def bank_details(self):
+        """Everything the bank tells about it, for the hover text: who it is from or to, and the purpose."""
+        who = f"{'Von' if self.amount > 0 else 'An'}: {self.counterparty}" if self.counterparty else ""
+        return "\n".join(filter(None, [who, self.purpose]))
+
+    @property
     def major(self):
         return self.major_category or (self.project.major_category if self.project else "")
 

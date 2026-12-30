@@ -1,4 +1,5 @@
 {# the months and categories of a year; loaded again after sorting (htmx), then with the number of unsorted transactions #}
+<template id="options_projects">{% for project in overview.projects %}<option value="{{ project.pk }}">{{ project.name }}</option>{% endfor %}</template>
 <table class="finance_table">
     <thead>
         <tr>
@@ -12,6 +13,7 @@
             <th>Bezeichnung</th>
             {% for set in area.sets %}<th>{{ set.name }}</th>{% endfor %}
             <th>Summe</th>
+            <th class="finance_table__end"></th>
             {% endfor %}
         </tr>
     </thead>
@@ -22,11 +24,18 @@
             {% if forloop.first %}<th rowspan="{{ month.span }}" scope="rowgroup" class="finance_table__month">{{ month.start|date:"F" }}</th>{% endif %}
             {% for area, line in row %}
             {% if line %}
-            <td class="finance_table__first">{% if line.receipt %}<a href="{{ line.receipt }}" target="_blank" rel="noopener">Beleg</a>{% endif %}
-                {% if line.transaction %}<button type="button" class="finance_table__undo" title="Zurück zu den Buchungen ohne Bereich{% if not line.transaction.major_category %} (entfernt auch das Projekt){% endif %}"
-                    hx-post="{% url 'finance_transaction_area' line.transaction.pk %}" hx-target="#unsorted_rows"><i class="fas fa-undo"></i></button>{% endif %}
+            {% if line.transaction %}{% include "finances/_receipt.html" with transaction=line.transaction %}{% else %}<td class="finance_table__first"></td>{% endif %}
+            {% if area.has_projects %}
+            {% if line.transaction %}
+            <td class="finance_table__choice">
+                <select name="project" autocomplete="off" data-options="options_projects" aria-label="Projekt: {{ line.label }}"
+                        hx-post="{% url 'finance_transaction_project' line.transaction.pk %}" hx-swap="none">
+                    <option value="">–</option>
+                    {% if line.project %}<option value="{{ line.project.pk }}" selected>{{ line.project.name }}</option>{% endif %}
+                </select>
             </td>
-            {% if area.has_projects %}<td>{{ line.project.name|default:"" }}</td>{% endif %}
+            {% else %}<td>{{ line.project.name|default:"" }}</td>{% endif %}
+            {% endif %}
             {% if line.group %}
             <td class="finance_table__label">
                 <label class="finance_table__group" title="Auf- und zuklappen">
@@ -35,18 +44,19 @@
                 </label>
             </td>
             {% else %}
-            <td class="finance_table__label{% if line.from_bank %} finance_table__label--bank{% endif %}{% if line.in_group %} finance_table__label--in_group{% endif %}" title="{{ line.label }}">{{ line.label }}</td>
+            <td class="finance_table__text{% if line.in_group %} finance_table__text--in_group{% endif %}" title="{{ line.transaction.bank_details }}">
+                <input name="description" value="{{ line.transaction.description }}" placeholder="{{ line.transaction.bank_label }}" maxlength="200" autocomplete="off"
+                       aria-label="Bezeichnung" hx-post="{% url 'finance_transaction_description' line.transaction.pk %}" hx-swap="none">
+            </td>
             {% endif %}
             {% for choice in line.choices %}
             <td class="finance_table__choice">
-                <select name="category" autocomplete="off" data-options="options_{{ choice.category_set.pk }}_{{ area.key }}" aria-label="{{ choice.category_set.name }}: {{ line.label }}"
-                        hx-post="{% url 'finance_transaction_category' line.transaction.pk choice.category_set.pk %}" hx-swap="none">
-                    <option value="">{% if choice.inherited %}{{ choice.inherited.name }} (Projekt){% else %}–{% endif %}</option>
-                    {% if choice.own %}<option value="{{ choice.own.pk }}" selected>{{ choice.own.name }}</option>{% endif %}
-                </select>
+                {% include "finances/_choice.html" with transaction=line.transaction area=area.key %}
             </td>
             {% empty %}{% for name in line.categories %}<td>{{ name }}</td>{% endfor %}{% endfor %}
             {% include "finances/_amount.html" with amount=line.amount %}
+            <td class="finance_table__end">{% if line.transaction %}<button type="button" class="finance_table__undo" title="Zurück zu den Buchungen ohne Bereich{% if not line.transaction.major_category %} (entfernt auch das Projekt){% endif %}"
+                hx-post="{% url 'finance_transaction_area' line.transaction.pk %}" hx-target="#unsorted_rows"><i class="fas fa-undo"></i></button>{% endif %}</td>
             {% else %}<td colspan="{{ area.span }}" class="finance_table__first"></td>{% endif %}
             {% endfor %}
         </tr>
@@ -57,6 +67,7 @@
             {% for area, amount in amounts %}
             <td colspan="{{ area.label_span }}" class="finance_table__first">{{ label }}</td>
             {% include "finances/_amount.html" %}
+            <td></td>
             {% endfor %}
         </tr>
         {% endfor %}

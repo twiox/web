@@ -1,0 +1,8 @@
+{# the receipt of a transaction: its link with a pen, or the field for it; replaces itself (htmx) #}
+<td class="finance_table__first finance_table__receipt{% if transaction.invoice_link and wrong is None %} finance_table__receipt--set{% endif %}">
+    {% if transaction.invoice_link %}<a href="{{ transaction.invoice_link }}" target="_blank" rel="noopener">Beleg</a>
+    <button type="button" title="Link ändern" hx-on:click="const cell = this.closest('td'); cell.classList.remove('finance_table__receipt--set'); cell.querySelector('input').select()"><i class="fas fa-pen"></i></button>{% endif %}
+    <input type="url" name="invoice_link" value="{% if wrong is None %}{{ transaction.invoice_link }}{% else %}{{ wrong }}{% endif %}" placeholder="Link" maxlength="500" autocomplete="off" aria-label="Link zum Beleg"
+           {% if wrong is not None %}class="finance_table__wrong" title="Das ist kein gültiger Link, er wurde nicht gespeichert"{% endif %}
+           hx-post="{% url 'finance_transaction_receipt' transaction.pk %}" hx-target="closest td" hx-swap="outerHTML">
+</td>

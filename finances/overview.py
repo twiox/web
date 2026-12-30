@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from itertools import zip_longest
 
-from .models import Account, Category, CategorySet, MajorCategory, Transaction
+from .models import Account, Category, CategorySet, MajorCategory, Project, Transaction
 
 
 def transaction_years():
@@ -24,9 +24,7 @@ class Line:
     group: str = ""  # only the line of a collapsible category: its key
     opened: bool = False
     in_group: bool = False  # listed below the line of its opened group
-    receipt: str = ""
-    from_bank: bool = False  # no own description yet: the label is the purpose
-    transaction: object = None  # not for a group; it can be sorted
+    transaction: object = None  # not for a group; it can be edited
     choices: list = field(default_factory=list)  # a Choice per set, not for a group
 
 
@@ -51,11 +49,11 @@ class Area:
 
     @property
     def span(self):
-        return 3 + self.has_projects + len(self.sets)
+        return 4 + self.has_projects + len(self.sets)
 
     @property
     def label_span(self):
-        return self.span - 1
+        return self.span - 2  # without the sum and the button behind it
 
 
 @dataclass
@@ -132,19 +130,18 @@ def make_category_tables(year, sets, areas, transactions=None):
 
 
 def make_overview(year, opened=()):
-    """{"areas": [Area], "span": columns without the month, "months": [Month], "unsorted": [Transaction]},
+    """{"areas": [Area], "span": columns without the month, "projects": the active ones, "months": [Month], "unsorted": [Transaction]},
     only months with transactions. opened: the groups (Line.group) whose transactions are listed."""
     transactions = list(year_transactions(year))
     sets = list(CategorySet.objects.all())
     by_month = defaultdict(lambda: defaultdict(list))
-    projects, unsorted = set(), []
+    unsorted = []
     for transaction in transactions:
         by_month[transaction.date.replace(day=1)][transaction.major].append(transaction)
         if not transaction.major:
             unsorted.append(transaction)
-        elif transaction.project_id:
-            projects.add(transaction.major)
-    areas = [Area(key, label, key in projects, sets) for key, label in MajorCategory.choices]
+    projects = list(Project.objects.all())
+    areas = [Area(key, label, bool(projects), sets) for key, label in MajorCategory.choices]
     tables = make_category_tables(year, sets, [area.key for area in areas], transactions)
     for area in areas:
         area.tables = [table for table in tables if table.area == area.key]
@@ -152,6 +149,7 @@ def make_overview(year, opened=()):
     return {
         "areas": areas,
         "span": sum(area.span for area in areas),
+        "projects": [project for project in projects if project.active],
         "unsorted": unsorted[::-1],  # newest first
         "months": [make_month(start, by_month[start], areas, sets, balances, opened) for start in sorted(by_month)],
     }
@@ -183,9 +181,8 @@ def make_lines(transactions, sets, opened):
         categories = transaction.effective_categories
         names = {category.category_set_id: category.name for category in categories}
         line = Line(
-            transaction.description or transaction.purpose or transaction.counterparty or "–", transaction.project,
+            transaction.description or transaction.bank_label, transaction.project,
             [names.get(category_set.pk, "") for category_set in sets], transaction.amount,
-            receipt=transaction.invoice_link, from_bank=not transaction.description,
             transaction=transaction, choices=make_choices(transaction, sets),
         )
         collapsible = next((category for category in categories if category.collapsible), None)

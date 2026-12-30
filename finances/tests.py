@@ -278,6 +278,48 @@ class OverviewTests(TestCase):
         self.client.post(url, {"category": ""})
         self.assertEqual(set(self.rent.categories.all()), {other_set})
 
+    def test_edit_in_the_table(self):
+        def url(field):
+            return reverse(f"finance_transaction_{field}", args=[self.rent.pk])
+
+        jam = Project.objects.create(name="Jam", tag="jam", major_category="ideell")
+        jam.categories.add(self.honorary)
+        course = Project.objects.create(name="Kurs", tag="kurs", major_category="zweckbetrieb")
+        old = Project.objects.create(name="Alt", tag="alt", active=False)
+        self.client.force_login(User.objects.create(username="member"))
+        for field in ["description", "receipt", "project"]:
+            self.assertEqual(self.client.post(url(field)).status_code, 403)
+        self.client.force_login(User.objects.create(username="board", is_superuser=True))
+        self.assertEqual(self.client.post(url("description"), {"description": "Halle"}).status_code, 204)
+        self.assertEqual(self.client.post(url("description"), {"description": "x" * 201}).status_code, 400)
+        self.assertContains(self.client.post(url("receipt"), {"invoice_link": "https://cloud.example/f/1"}), "Beleg")
+        for wrong in ["javascript:alert(1)", "abc def"]:
+            self.assertContains(self.client.post(url("receipt"), {"invoice_link": wrong}), "kein gültiger Link")
+        self.rent.refresh_from_db()
+        self.assertEqual((self.rent.description, self.rent.invoice_link), ("Halle", "https://cloud.example/f/1"))
+        # the project brings its categories
+        self.assertContains(self.client.post(url("project"), {"project": jam.pk}), "ib_sos2 (Projekt)")
+        for wrong in [old.pk, 0, "x"]:
+            self.assertEqual(self.client.post(url("project"), {"project": wrong}).status_code, 404)
+        # the area stays, also if it came from the project
+        Transaction.objects.filter(pk=self.rent.pk).update(major_category="")
+        self.assertNotContains(self.client.post(url("project"), {"project": course.pk}), "(Projekt)")
+        self.rent.refresh_from_db()
+        self.assertEqual((self.rent.project, self.rent.major), (course, "ideell"))
+        self.client.post(url("project"), {"project": ""})
+        self.rent.refresh_from_db()
+        self.assertEqual((self.rent.project, self.rent.major), (None, "ideell"))
+        self.client.post(url("receipt"), {"invoice_link": ""})
+        self.client.post(url("description"), {"description": ""})
+        self.assertContains(self.client.get(reverse("finance_index")), 'placeholder="Miete"')
+
+    def test_hover_text(self):
+        Transaction.objects.filter(pk=self.rent.pk).update(sender="Konto", recipient="Stadt Leipzig")
+        self.client.force_login(User.objects.create(username="board", is_superuser=True))
+        self.assertContains(self.client.get(reverse("finance_index")), 'title="An: Stadt Leipzig\nMiete"')
+        fee = Transaction(sender="Max", recipient="Konto", amount=20)
+        self.assertEqual((fee.bank_details, Transaction(amount=-1).bank_details), ("Von: Max", ""))
+
     def test_open_group(self):
         group = self.november().rows[0][0][1].group
         lines = [row[0][1] for row in make_overview(2026, [group])["months"][-1].rows]

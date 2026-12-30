@@ -1,0 +1,6 @@
+{# the category of one set; the other options come from the category table (_sorting.html) #}
+<select name="category" id="choice_{{ transaction.pk }}_{{ choice.category_set.pk }}"{% if oob %} hx-swap-oob="true"{% endif %} autocomplete="off" data-options="options_{{ choice.category_set.pk }}_{{ area }}" aria-label="{{ choice.category_set.name }}"
+        hx-post="{% url 'finance_transaction_category' transaction.pk choice.category_set.pk %}" hx-swap="none">
+    <option value="">{% if choice.inherited %}{{ choice.inherited.name }} (Projekt){% else %}–{% endif %}</option>
+    {% if choice.own %}<option value="{{ choice.own.pk }}" selected>{{ choice.own.name }}</option>{% endif %}
+</select>

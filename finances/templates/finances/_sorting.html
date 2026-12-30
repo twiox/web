@@ -1,4 +1,4 @@
-{# the dropdowns of the transactions get their options from the category tables, so new categories are there at once #}
+{# the dropdowns of the transactions get their options from the category tables, so new categories are there at once (projects: _table.html) #}
 <script>
     (function () {
         function fill(select) {
@@ -17,7 +17,7 @@
         document.addEventListener('htmx:load', (event) => {
             const element = event.detail.elt;
             const source = element.matches('.category_table') && element.querySelector('template');
-            (source ? document.querySelectorAll(`[data-options="${source.id}"]`) : element.querySelectorAll('[data-options]')).forEach(fill);
+            (source ? document.querySelectorAll(`[data-options="${source.id}"]`) : [element, ...element.querySelectorAll('[data-options]')].filter((select) => select.dataset.options)).forEach(fill);
         });
         ['htmx:responseError', 'htmx:sendError'].forEach((name) => document.addEventListener(name, () => {
             alert('Das wurde nicht gespeichert. Bitte lade die Seite neu und versuche es noch einmal.');

@@ -3969,9 +3969,6 @@ section.finance_page, .frame:has(> .finance_page){
         max-width: 280px;
         overflow: hidden;
         text-overflow: ellipsis;
-        &--bank{
-            color: grey;  // the bank's purpose, no own description yet
-        }
     }
     td.finance_table__amount{
         text-align: right;
@@ -4076,8 +4073,56 @@ section.finance_page, .frame:has(> .finance_page){
             outline: 2px solid $primary;
         }
     }
-    td.finance_table__label--in_group{
-        padding-left: 28px;
+    // the fields look like cells
+    td.finance_table__text, td.finance_table__receipt{
+        padding: 0;
+        input{
+            width: 100%;
+            box-sizing: border-box;
+            padding: 5px 8px;
+            border: none;
+            background-color: transparent;
+            text-overflow: ellipsis;
+            &::placeholder{
+                color: grey;
+                opacity: 1;
+            }
+            &:focus{
+                outline: 2px solid $primary;
+                outline-offset: -2px;
+            }
+        }
+    }
+    td.finance_table__text{
+        min-width: 280px;
+        &--in_group{
+            padding-left: 20px;
+        }
+    }
+    td.finance_table__receipt{
+        min-width: 90px;
+        a{
+            margin-left: 8px;
+        }
+        button{
+            padding: 0 4px;
+            background: none;
+            cursor: pointer;
+            opacity: 0.35;
+            &:hover, &:focus-visible{
+                opacity: 1;
+            }
+        }
+        &--set input, &:not(&--set) :is(a, button){
+            display: none;
+        }
+        input.finance_table__wrong{
+            outline: 2px solid #e5534b;
+            outline-offset: -2px;
+        }
+    }
+    &__end{
+        width: 1%;
     }
     &__undo{
         padding: 0 4px;
@@ -4168,7 +4213,7 @@ section.finance_page, .frame:has(> .finance_page){
         a:not(.table_action){
             color: $link;
         }
-        small, .member_panel__hint, .finance_table__label--bank, .category_table__inactive td{
+        small, .member_panel__hint, .category_table__inactive td{
             color: $muted;
         }
         .form_error, td.finance_table__amount--negative, td.transaction_table__amount--out{
@@ -4219,7 +4264,7 @@ section.finance_page, .frame:has(> .finance_page){
             background-color: white;
             border: 1px solid $line;
         }
-        .finance_table td.finance_table__choice select{
+        .finance_table td:is(.finance_table__text, .finance_table__receipt) input, .finance_table td.finance_table__choice select{
             border: none;
         }
         .finance_table__choice option{
