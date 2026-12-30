@@ -3883,3 +3883,128 @@ label.mdc-text-field--filled.mdc-text-field--disabled{
         min-height: 60px;
     }
 }
+
+/* Finances: bank transactions */
+.transaction_table{
+    td.transaction_table__text{
+        white-space: normal;  // .member_table td keeps everything on one line
+        overflow-wrap: anywhere;
+        min-width: 140px;
+        max-width: 420px;
+        small{
+            display: block;
+        }
+    }
+    td.transaction_table__amount{
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        &--in{
+            color: #6ab04c;
+        }
+        &--out{
+            color: #e5534b;
+        }
+    }
+    small.transaction_table__hint{
+        color: #c9a227;  // the yellow of the training notices
+    }
+}
+// the table of a year: wider than the page, so it uses the whole window and scrolls inside
+// (the global section/div{overflow:hidden} would cut it off)
+section.finance_page, .frame:has(> .finance_page){
+    overflow: visible;
+}
+.finance_wrapper{
+    width: calc(100vw - 40px);
+    margin-left: calc(50% - 50vw + 20px);
+    max-height: 85vh;
+    overflow: auto;
+}
+.finance_table{
+    border-collapse: separate;  // collapsed borders don't stick with the headings
+    border-spacing: 0;
+    min-width: 100%;
+    background-color: $tertiary_bg;
+    th, td{
+        padding: 5px 8px;
+        border-bottom: 1px solid $quartiary_bg;
+        white-space: nowrap;
+        text-align: left;
+    }
+    small{
+        color: grey;
+    }
+    a{
+        color: $primary_hover;
+    }
+    thead th{
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        height: 32px;
+        box-sizing: border-box;
+        background-color: DarkSlateGray;
+    }
+    thead tr:nth-child(2) th{
+        top: 32px;
+    }
+    th.finance_table__month{
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        background-color: DarkSlateGray;
+        vertical-align: top;
+    }
+    thead th.finance_table__month{
+        z-index: 3;
+    }
+    th.finance_table__area{
+        text-align: center;
+        border-left: 2px solid $primary;
+    }
+    .finance_table__first{
+        border-left: 2px solid $primary;
+    }
+    td.finance_table__label{
+        max-width: 280px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        &--bank{
+            color: grey;  // the bank's purpose, no own description yet
+        }
+    }
+    td.finance_table__amount{
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        &--negative{
+            color: #e5534b;
+        }
+    }
+    &__sum td{
+        background-color: $secondary_bg;
+        font-weight: bold;
+        text-align: right;
+    }
+    &__check > *{
+        border-bottom: 4px solid $primary_bg;
+    }
+}
+.finance_check{
+    position: sticky;  // stays in view while the table scrolls sideways
+    left: 110px;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px $padding_big;
+    max-width: calc(100vw - 180px);
+    &__result{
+        padding: 2px $padding_small;
+        border-radius: 4px;
+        background-color: #c9a227;
+        color: black;
+        &--ok{
+            background-color: #6ab04c;
+            color: white;
+        }
+    }
+}

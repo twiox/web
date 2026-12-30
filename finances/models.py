@@ -1,0 +1,233 @@
+"""The club's finances: bank transactions, sorted into tax areas and categories, and monthly balances.
+
+Transactions come from the bank's transaction list (CSV). IBANs are not stored, the names are enough.
+"""
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.db.models import F, Value
+from django.db.models.functions import Coalesce, NullIf
+
+
+class MajorCategory(models.TextChoices):
+    """The four tax areas of a non-profit club; fixed."""
+
+    IDEELL = "ideell", "Ideeller Bereich"
+    ZWECKBETRIEB = "zweckbetrieb", "Zweckbetrieb"
+    WIRTSCHAFTLICH = "wirtschaftlich", "Wirtschaftlicher Geschäftsbetrieb"
+    VERMOEGEN = "vermoegen", "Vermögensverwaltung"
+
+
+class CategorySet(models.Model):
+    """A way to bundle the transactions, e.g. for the tax office or for a sports association.
+
+    The board creates the sets and their categories; a transaction has at most one category of each set.
+    """
+
+    name = models.CharField("Name", max_length=100, unique=True)
+
+    class Meta:
+        verbose_name = "Kategorien-Set"
+        verbose_name_plural = "Kategorien-Sets"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class Category(models.Model):
+    """One category of a set."""
+
+    # what the import recognises by itself; it then assigns the category marked for it in every set
+    MEMBERSHIP_FEE, TRAINER_FEE = "membership_fee", "trainer_fee"
+    AUTOMATIC = [(MEMBERSHIP_FEE, "Mitgliedsbeiträge"), (TRAINER_FEE, "TAE")]
+
+    category_set = models.ForeignKey(CategorySet, on_delete=models.PROTECT, related_name="categories", verbose_name="Set")
+    name = models.CharField("Name", max_length=150)
+    # null instead of "": only one category per set for each, but any number without
+    automatic_for = models.CharField("Automatisch für", max_length=20, choices=AUTOMATIC, null=True, blank=True)
+    bundled = models.BooleanField(
+        "In der Übersicht zusammenfassen", default=False, help_text="Mitgliedsbeiträge und TAE sind immer zusammengefasst."
+    )
+    # switched off instead of deleted, so old transactions keep their category
+    active = models.BooleanField("Aktiv", default=True)
+
+    class Meta:
+        verbose_name = "Kategorie"
+        verbose_name_plural = "Kategorien"
+        ordering = ["category_set__name", "name"]
+        constraints = [
+            models.UniqueConstraint(fields=["category_set", "name"], name="unique_category_name"),
+            models.UniqueConstraint(fields=["category_set", "automatic_for"], name="unique_category_automatic"),
+        ]
+
+    @property
+    def is_bundled(self):
+        return self.bundled or bool(self.automatic_for)
+
+    @property
+    def bundle_label(self):
+        return self.get_automatic_for_display() or self.name
+
+    @property
+    def in_use(self):
+        return self.projects.exists() or self.transactions.exists()
+
+    def __str__(self):
+        return f"{self.category_set}: {self.name}"
+
+
+def check_one_per_set(categories):
+    """For the forms: two categories of one set would count a transaction twice in that set's sums."""
+    seen = {}
+    for category in categories:
+        other = seen.setdefault(category.category_set_id, category)
+        if other != category:
+            raise ValidationError(f"Nur eine Kategorie pro Set: „{other}“ und „{category}“ gehen nicht zusammen.")
+
+
+class Categorized(models.Model):
+    """The major category and the categories of the sets, shared by projects and transactions; all optional."""
+
+    major_category = models.CharField("Bereich", max_length=20, choices=MajorCategory.choices, blank=True)
+    categories = models.ManyToManyField(Category, blank=True, related_name="%(class)ss", verbose_name="Kategorien")
+
+    class Meta:
+        abstract = True
+
+
+class Project(Categorized):
+    """Something money is spent on or earned with, e.g. an event. Events and transactions link to it.
+
+    Its categories are the default for its transactions; a transaction can have its own instead.
+    """
+
+    name = models.CharField("Name", max_length=150)
+    tag = models.CharField(
+        "Projektkürzel", max_length=40, unique=True,
+        help_text="Ohne Leerzeichen. Buchungen, deren Verwendungszweck damit beginnt, werden automatisch zugeordnet.",
+    )
+    notes = models.TextField("Notizen", blank=True)
+    active = models.BooleanField("Aktiv", default=True)
+
+    class Meta:
+        verbose_name = "Projekt"
+        verbose_name_plural = "Projekte"
+        ordering = ["name"]
+
+    def clean(self):
+        super().clean()
+        self.tag = self.tag.strip()
+        # the import compares it with the first word of the purpose, in any case ("Jam-26" is "JAM-26")
+        if len(self.tag.split()) > 1:
+            raise ValidationError({"tag": "Das Kürzel darf keine Leerzeichen enthalten."})
+        if Project.objects.filter(tag__iexact=self.tag).exclude(pk=self.pk).exists():
+            raise ValidationError({"tag": "Dieses Kürzel gibt es schon."})
+
+    def __str__(self):
+        return f"{self.name} ({self.tag})"
+
+
+class Account(models.Model):
+    """A bank account of the club, recognised by its name in the bank's transaction list."""
+
+    name = models.CharField("Name", max_length=150, unique=True)
+
+    class Meta:
+        verbose_name = "Konto"
+        verbose_name_plural = "Konten"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class AccountBalance(models.Model):
+    """The balance at the end of a month, taken from the imported transactions."""
+
+    account = models.ForeignKey(Account, on_delete=models.CASCADE, related_name="balances", verbose_name="Konto")
+    date = models.DateField("Datum")
+    balance = models.DecimalField("Kontostand", max_digits=12, decimal_places=2)
+
+    class Meta:
+        verbose_name = "Kontostand"
+        verbose_name_plural = "Kontostände"
+        ordering = ["-date", "account"]
+        constraints = [models.UniqueConstraint(fields=["account", "date"], name="unique_balance_per_day")]
+
+    def __str__(self):
+        return f"{self.account}, {self.date:%d.%m.%Y}: {self.balance} €"
+
+
+class TransactionQuerySet(models.QuerySet):
+    def with_major(self):
+        """Adds effective_major: the own major category, else the project's. For filters and sums;
+        a single transaction has the property major."""
+        return self.annotate(
+            effective_major=Coalesce(NullIf("major_category", Value("")), F("project__major_category"), Value(""))
+        )
+
+
+class Transaction(Categorized):
+    """One line of the bank's transaction list. Without an own major category, or without
+    a category of a set, the one of the project counts."""
+
+    account = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="transactions", verbose_name="Konto")
+
+    # from the bank
+    sender = models.CharField("Von", max_length=200, blank=True)
+    recipient = models.CharField("An", max_length=200, blank=True)
+    date = models.DateField("Buchungstag")
+    purpose = models.TextField("Verwendungszweck", blank=True)
+    amount = models.DecimalField("Betrag", max_digits=12, decimal_places=2, help_text="Ausgaben sind negativ.")
+    # otherwise identical bookings on the same day differ in this
+    balance_after = models.DecimalField("Saldo nach Buchung", max_digits=12, decimal_places=2)
+    mandate_reference = models.CharField("Mandatsreferenz", max_length=40, blank=True)
+
+    # added by the club
+    description = models.CharField("Bezeichnung", max_length=200, blank=True, help_text="Für die Übersicht, statt des Verwendungszwecks.")
+    invoice_link = models.URLField("Rechnung (Nextcloud)", max_length=500, blank=True)
+    project = models.ForeignKey(
+        Project, on_delete=models.PROTECT, null=True, blank=True, related_name="transactions", verbose_name="Projekt"
+    )
+    # the bookings stay when an account is deleted
+    profile = models.ForeignKey(
+        "members.Profile", on_delete=models.SET_NULL, null=True, blank=True, related_name="transactions",
+        verbose_name="Mitglied (Beitrag)",
+    )
+    trainer_invoice = models.ForeignKey(
+        "trainer.TrainingSessionInvoice", on_delete=models.SET_NULL, null=True, blank=True, related_name="transactions",
+        verbose_name="Trainer*innen-Abrechnung",
+    )
+    # becomes a link once the fundings have their own model
+    funding_tag = models.CharField("Förderung", max_length=100, blank=True)
+
+    objects = TransactionQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "Buchung"
+        verbose_name_plural = "Buchungen"
+        ordering = ["-date", "-pk"]
+        indexes = [models.Index(fields=["account", "date"], name="transaction_account_date")]
+
+    @property
+    def counterparty(self):
+        """The other side; one of sender and recipient is always our own account."""
+        return self.sender if self.amount > 0 else self.recipient
+
+    @property
+    def major(self):
+        return self.major_category or (self.project.major_category if self.project else "")
+
+    @property
+    def major_label(self):
+        return MajorCategory(self.major).label if self.major else ""
+
+    @property
+    def effective_categories(self):
+        """One category per set: the own one, else the project's."""
+        by_set = {c.category_set_id: c for c in self.project.categories.all()} if self.project else {}
+        by_set.update({c.category_set_id: c for c in self.categories.all()})
+        return sorted(by_set.values(), key=lambda c: (c.category_set.name, c.name))
+
+    def __str__(self):
+        return f"{self.date:%d.%m.%Y}: {self.amount} €"

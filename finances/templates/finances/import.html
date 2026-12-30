@@ -1,0 +1,70 @@
+{% extends "members/base.html" %}
+{# upload of the bank's transaction list, with a preview; finances/views.py #}
+{% block navbar2 %}{% include "members/snippets/breadcrumbs.html" %}{% endblock %}
+
+{% block content %}
+<section class="member_page">
+    <div class="member_toolbar">
+        <h1>Umsätze importieren</h1>
+    </div>
+
+    {% if plan %}
+    <div class="session_card">
+        <h3>Vorschau</h3>
+        {% for account in plan.new_accounts %}<p>Neues Konto: <strong>{{ account.name }}</strong></p>{% endfor %}
+        {% for warning in plan.warnings %}<p class="form_error">{{ warning }}</p>{% endfor %}
+        <p>
+            <strong>{{ plan.rows|length }} neue Buchungen</strong>, davon {{ plan.assigned }} automatisch zugeordnet und {{ plan.open }} offen.
+            {% if plan.known %}{{ plan.known }} sind schon importiert und werden übersprungen.{% endif %}
+        </p>
+        <form method="POST" class="table_actions">
+            {% csrf_token %}
+            <input type="hidden" name="confirm" value="{{ confirm }}">
+            {% if plan.rows %}<button type="submit" class="table_action table_action--primary">{{ plan.rows|length }} Buchungen importieren</button>{% endif %}
+            <a class="table_action" href="{% url 'finance_import' %}">{% if plan.rows %}Abbrechen{% else %}Andere Datei{% endif %}</a>
+        </form>
+    </div>
+
+    {% if plan.rows %}
+    <div class="member_table_wrapper tertiary_bg">
+        <table class="member_table member_table--static transaction_table">
+            <thead>
+                <tr><th>Datum</th><th>Von / An</th><th>Verwendungszweck</th><th>Betrag</th><th>Zuordnung</th></tr>
+            </thead>
+            <tbody>
+            {% for row in plan.rows reversed %}{% with transaction=row.transaction %}
+                <tr>
+                    <td>{{ transaction.date|date:"d.m.Y" }}</td>
+                    <td class="transaction_table__text">{{ transaction.counterparty|default:"–" }}</td>
+                    <td class="transaction_table__text">{{ transaction.purpose|default:"–" }}</td>
+                    <td class="transaction_table__amount transaction_table__amount--{% if transaction.amount < 0 %}out{% else %}in{% endif %}">{{ transaction.amount|floatformat:"2g" }} €</td>
+                    <td class="transaction_table__text">
+                        {% if row.assigned %}
+                            {{ transaction.major_label|default:"Ohne Bereich" }}{% for category in row.categories %} · {{ category }}{% endfor %}
+                            {% if transaction.project %}<small>Projekt: {{ transaction.project.name }}</small>{% endif %}
+                            {% if transaction.profile %}<small>{{ transaction.profile.user.get_full_name }}</small>{% endif %}
+                            {% if transaction.trainer_invoice %}<small>Abrechnung vom {{ transaction.trainer_invoice.date_billed|date:"d.m.Y" }}</small>{% endif %}
+                        {% else %}<small>offen</small>{% endif %}
+                        {% if row.hint %}<small class="transaction_table__hint">{{ row.hint }}</small>{% endif %}
+                    </td>
+                </tr>
+            {% endwith %}{% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="session_card">
+        <h3>Umsatzliste hochladen</h3>
+        <p class="member_panel__hint">Der CSV-Export der Bank, ungefiltert. Die Zeiträume dürfen sich überschneiden: schon importierte Buchungen werden übersprungen. Vor dem Speichern kommt eine Vorschau.</p>
+        {% for error in form.file.errors %}<p class="form_error">{{ error }}</p>{% endfor %}
+        <form method="POST" enctype="multipart/form-data" class="table_actions">
+            {% csrf_token %}
+            <input type="file" name="file" accept=".csv,text/csv" required aria-label="{{ form.file.label }}">
+            <button type="submit" class="table_action table_action--primary">Vorschau</button>
+        </form>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

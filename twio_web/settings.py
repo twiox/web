@@ -30,6 +30,7 @@ INSTALLED_APPS = [
     "public.apps.PublicConfig",
     "trainer.apps.TrainerConfig",
     "accounts.apps.AccountsConfig",
+    "finances.apps.FinancesConfig",
     "six",
     "multiselectfield",
     "compressor",

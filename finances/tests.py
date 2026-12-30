@@ -1,0 +1,225 @@
+from datetime import date, datetime
+from decimal import Decimal
+
+from django.core.exceptions import ValidationError
+from django.contrib.auth.models import User
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase
+from django.urls import reverse
+
+from members.models import Profile, Trainer
+from trainer.models import TrainingSessionInvoice
+
+from .importer import COLUMNS, FileError, make_plan, read_file, save_plan, update_balances
+from .models import Account, AccountBalance, Category, CategorySet, MajorCategory, Project, Transaction, check_one_per_set
+from .overview import make_overview
+
+
+class CategoryTests(TestCase):
+    def setUp(self):
+        tax, sport = CategorySet.objects.create(name="Finanzamt"), CategorySet.objects.create(name="Sportbund")
+        self.workshops, self.sales = tax.categories.create(name="Workshops"), tax.categories.create(name="Verkauf")
+        self.sport = sport.categories.create(name="Veranstaltungen")
+        self.project = Project.objects.create(name="Jam", tag="JAM-26", major_category=MajorCategory.ZWECKBETRIEB)
+        self.project.categories.set([self.workshops, self.sport])
+        self.account = Account.objects.create(name="Konto")
+
+    def create(self, categories=(), **kwargs):
+        created = Transaction.objects.create(account=self.account, date=date(2026, 11, 1), amount=1, balance_after=1, **kwargs)
+        created.categories.set(categories)
+        return Transaction.objects.with_major().get(pk=created.pk)
+
+    def check(self, transaction, major, categories):
+        self.assertEqual((transaction.major, transaction.effective_major), (major, major))
+        self.assertEqual(transaction.effective_categories, categories)
+
+    def test_inherits_from_project(self):
+        self.check(self.create(project=self.project), MajorCategory.ZWECKBETRIEB, [self.workshops, self.sport])
+
+    def test_own_categories_win_per_set(self):
+        transaction = self.create([self.sales], project=self.project, major_category=MajorCategory.WIRTSCHAFTLICH)
+        self.check(transaction, MajorCategory.WIRTSCHAFTLICH, [self.sales, self.sport])
+
+    def test_unsorted(self):
+        self.check(self.create(), "", [])
+
+    def test_one_category_per_set(self):
+        check_one_per_set([self.workshops, self.sport])
+        with self.assertRaises(ValidationError):
+            check_one_per_set([self.workshops, self.sales])
+
+    def test_tag_is_unique_in_any_case(self):
+        with self.assertRaises(ValidationError):
+            Project(name="Andere Jam", tag="jam-26").full_clean()
+
+
+def export(*bookings, start="100.00", account="Konto", iban="DE1"):
+    """The bank's CSV, newest first, from (day, amount, purpose, name, mandate reference) oldest first."""
+    balance, lines = Decimal(start), []
+    for day, amount, purpose, name, mandate in bookings:
+        balance += Decimal(amount)
+        lines.append(";".join([account, iban, day, name, purpose, amount.replace(".", ","), "EUR", f"{balance:.2f}".replace(".", ","), mandate]))
+    return "\r\n".join([";".join(COLUMNS), *reversed(lines)]) + "\r\n"
+
+
+def booking(day, amount, purpose="", name="", mandate=""):
+    return day, amount, purpose, name, mandate
+
+
+class ImportTests(TestCase):
+    def plan(self, text):
+        return make_plan(read_file(text))
+
+    def load(self, text):
+        plan = self.plan(text)
+        save_plan(plan)
+        return plan
+
+    def trainer(self, first_name, last_name):
+        user = User.objects.create(username=last_name, first_name=first_name, last_name=last_name)
+        return Trainer.objects.create(user=user)
+
+    def invoice(self, trainer, money, paid=datetime(2026, 11, 20)):
+        return TrainingSessionInvoice.objects.create(trainer=trainer, total_money=money, date_payed=paid)
+
+    def test_values(self):
+        self.load(export(booking("02.11.2026", "-1234.56", "  Miete   Halle ", "Stadt"), booking("03.11.2026", "20.00", name="Max"), start="5000"))
+        fee, rent = Transaction.objects.all()
+        self.assertEqual((rent.date, rent.amount, rent.purpose), (date(2026, 11, 2), Decimal("-1234.56"), "Miete Halle"))
+        self.assertEqual((rent.sender, rent.recipient, fee.sender, fee.recipient), ("Konto", "Stadt", "Max", "Konto"))
+
+    def test_overlapping_files(self):
+        first = [booking("02.11.2026", "20.00"), booking("18.11.2026", "-20.80"), booking("18.11.2026", "-20.80")]
+        self.load(export(*first))
+        # comes in again after a return: same day, amount and balance as an existing one
+        plan = self.load(export(*first, booking("18.11.2026", "20.80"), booking("18.11.2026", "-20.80")))
+        self.assertEqual((plan.known, len(plan.rows)), (3, 2))
+        self.assertEqual(len(self.plan(export(*first)).rows), 0)
+
+    def test_gap_warning(self):
+        self.load(export(booking("02.11.2026", "20.00")))
+        self.assertEqual(self.plan(export(booking("05.12.2026", "5.00"), start="120")).warnings, [])
+        self.assertEqual(len(self.plan(export(booking("05.12.2026", "5.00"), start="150")).warnings), 1)
+        self.assertEqual(self.plan(export(booking("05.10.2026", "5.00"), start="95")).warnings, [])
+        self.assertEqual(len(self.plan(export(booking("05.10.2026", "5.00"), start="10")).warnings), 1)
+
+    def test_rejected_files(self):
+        good = export(booking("02.11.2026", "20.00"), booking("03.11.2026", "20.00"), booking("04.11.2026", "20.00"))
+        lines = good.splitlines()
+        two_accounts = good + export(booking("02.11.2026", "20.00"), iban="DE2").splitlines()[1]
+        for text in ["", "a;b\n1;2", lines[0], "\n".join([lines[0], lines[1], lines[3]]), good.replace("03.11.2026", "x"),
+                     good.replace("EUR", "USD"), good.replace("20,00", "NaN"), lines[0] + "\nKonto;DE1", two_accounts]:
+            with self.subTest(text), self.assertRaises(FileError):
+                read_file(text)
+
+    def test_balances(self):
+        self.load(export(booking("02.10.2026", "20.00"), booking("30.11.2026", "5.00"), booking("30.11.2026", "-8.00"), booking("02.12.2026", "1.00")))
+        account = Account.objects.get()
+        account.balances.all().delete()
+        update_balances(account, today=date(2026, 12, 15))
+        self.assertEqual(
+            list(account.balances.values_list("date", "balance")),
+            [(date(2026, 11, 30), Decimal("117.00")), (date(2026, 10, 31), Decimal("120.00"))],
+        )
+
+    def test_membership_fee(self):
+        category = CategorySet.objects.create(name="Set").categories.create(name="Beitrag", automatic_for=Category.MEMBERSHIP_FEE)
+        user = User.objects.create(username="m")
+        profile, _ = Profile.objects.update_or_create(user=user, defaults={"mandatsref": "12-34-5"})
+        self.load(export(booking("02.11.2026", "20.00", mandate="12-34-5"), booking("03.11.2026", "20.00", mandate="9-9-9"), booking("04.11.2026", "20.00")))
+        without, unknown, fee = Transaction.objects.all()
+        self.assertEqual((fee.profile, fee.major, fee.effective_categories), (profile, MajorCategory.IDEELL, [category]))
+        for transaction in (without, unknown):
+            self.assertEqual((transaction.profile, transaction.major, transaction.effective_categories), (None, "", []))
+
+    def test_trainer_fees(self):
+        anna, ben = self.trainer("Anna", "Alt"), self.trainer("Ben", "Berg")
+        of_anna, of_ben = self.invoice(anna, 20.8), self.invoice(ben, 20.8)
+        self.invoice(anna, 50, paid=datetime(2026, 5, 1))
+        plan = self.load(export(
+            booking("18.11.2026", "-20.80", "TAE 10/2026", "Berg, Ben"),
+            booking("18.11.2026", "-20.80", "TAE 10/2026", "Anna Alt"),
+            booking("18.11.2026", "-50.00", "TAE 10/2026", "Anna Alt"),  # paid too long ago
+            booking("18.11.2026", "-20.80", "Einkauf", "Anna Alt"),
+            start="500",
+        ))
+        self.assertEqual([row.transaction.trainer_invoice for row in plan.rows], [of_ben, of_anna, None, None])
+        self.assertEqual([row.assigned for row in plan.rows], [True, True, False, False])
+
+    def test_project(self):
+        project = Project.objects.create(name="Brno", tag="2026-11_Brno", major_category=MajorCategory.ZWECKBETRIEB)
+        plan = self.load(export(booking("02.11.2026", "20.00", "2026-11_brno Teilnahme"), booking("02.11.2026", "20.00", "Fahrt 2026-11_Brno")))
+        self.assertEqual([row.transaction.project for row in plan.rows], [project, None])
+
+    def test_page(self):
+        url, text = reverse("finance_import"), export(booking("02.11.2026", "20.00", "Übernachtung"))
+        member = User.objects.create(username="member")
+        self.client.force_login(member)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.force_login(User.objects.create(username="board", is_superuser=True))
+        response = self.client.post(url, {"file": SimpleUploadedFile("a.csv", text.encode("utf-8-sig"))})
+        self.assertContains(response, "Übernachtung")
+        self.assertEqual(Transaction.objects.count(), 0)
+        for _ in range(2):  # sending it twice does not import twice
+            self.assertRedirects(self.client.post(url, {"confirm": response.context["confirm"]}), reverse("finance_index"))
+            self.assertEqual(Transaction.objects.count(), 1)
+        self.client.post(url, {"confirm": response.context["confirm"] + "x"})
+        self.assertContains(self.client.post(url, {"file": SimpleUploadedFile("a.csv", b"x")}), "fehlen Spalten")
+        self.assertEqual(Transaction.objects.count(), 1)
+
+
+class OverviewTests(TestCase):
+    def setUp(self):
+        self.tax = CategorySet.objects.create(name="AfS")
+        self.fee = self.tax.categories.create(name="mb", automatic_for=Category.MEMBERSHIP_FEE)
+        self.honorary = self.tax.categories.create(name="ib_sos2", bundled=True)
+        save_plan(make_plan(read_file(export(
+            booking("30.10.2026", "10.00", "Oktober"), booking("02.11.2026", "20.00"), booking("03.11.2026", "10.00"),
+            booking("04.11.2026", "-5.00", "Miete"), booking("05.11.2026", "-20.00"), booking("06.11.2026", "-10.00", "langer Zweck"),
+        ))))
+        transactions = Transaction.objects.order_by("pk")
+        for transaction, category in zip(transactions, [None, self.fee, self.fee, None, self.honorary, self.honorary]):
+            transaction.major_category = MajorCategory.IDEELL
+            transaction.save()
+            transaction.categories.set([category] if category else [])
+        self.rent = transactions[3]
+
+    def november(self):
+        return make_overview(2026)["months"][-1]
+
+    def test_lines_and_sums(self):
+        Transaction.objects.filter(pk=self.rent.pk).update(description="Halle")
+        month = self.november()
+        lines = [row[0][1] for row in month.rows]
+        self.assertEqual(
+            [(line.label, line.amount, line.count, line.categories) for line in lines],
+            [("Mitgliedsbeiträge", 30, 2, ["mb"]), ("ib_sos2", -30, 2, ["ib_sos2"]), ("Halle", -5, 1, [""])],
+        )
+        self.assertEqual([amounts[0][1] for _, amounts in month.sums], [-35, 30, -5])
+        self.assertEqual((month.booked, month.change, month.correct, month.assets), (-5, -5, True, 105))
+
+    def test_unsorted(self):
+        Transaction.objects.filter(pk=self.rent.pk).update(major_category="")
+        month = self.november()
+        self.assertEqual((month.open, month.booked, month.change, month.correct), (1, 0, -5, False))
+        self.assertEqual(make_overview(2026)["unsorted"], [self.rent])
+
+    def test_missing_transactions_are_noticed(self):
+        self.rent.delete()
+        self.assertFalse(self.november().correct)
+
+    def test_account_with_manual_balances(self):
+        savings = Account.objects.create(name="Tagesgeld")
+        AccountBalance.objects.create(account=savings, date=date(2026, 10, 31), balance=1000)
+        month = self.november()
+        self.assertEqual((month.assets, month.change, month.correct), (1105, -5, True))
+
+    def test_page(self):
+        self.client.force_login(User.objects.create(username="member"))
+        self.assertEqual(self.client.get(reverse("finance_index")).status_code, 403)
+        self.client.force_login(User.objects.create(username="board", is_superuser=True))
+        self.assertContains(self.client.get(reverse("finance_index")), "Korrekt")
+        self.assertEqual(self.client.get(reverse("finance_year", args=[2020])).status_code, 404)
+        self.assertContains(self.client.get(reverse("chairman_index")), reverse("finance_index"))
+        Transaction.objects.all().delete()
+        self.assertContains(self.client.get(reverse("finance_index")), "Noch keine Buchungen")

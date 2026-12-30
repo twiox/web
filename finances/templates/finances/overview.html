@@ -1,0 +1,103 @@
+{% extends "members/base.html" %}
+{# the table of a year, the four major categories side by side; data from finances/overview.py #}
+{% block navbar2 %}{% include "members/snippets/breadcrumbs.html" %}{% endblock %}
+
+{% block content %}
+<section class="member_page finance_page">
+    <div class="member_toolbar">
+        <h1>Finanzen {{ year }}</h1>
+        <a href="{% url 'finance_import' %}" class="table_action table_action--primary"><i class="fas fa-upload"></i> Umsätze importieren</a>
+    </div>
+    {% if years|length > 1 %}
+    <div class="year_tabs">
+        {% for y in years %}<a href="{% url 'finance_year' y %}" {% if y == year %}class="here_I_am"{% endif %}>{{ y }}</a>{% endfor %}
+    </div>
+    {% endif %}
+
+    {% if overview.unsorted %}
+    <details class="archive_month">
+        <summary><strong>{{ overview.unsorted|length }} Buchung{{ overview.unsorted|pluralize:"en" }} ohne Bereich</strong> – fehlen noch in der Tabelle</summary>
+        <div class="member_table_wrapper tertiary_bg">
+            <table class="member_table member_table--static transaction_table">
+                <thead><tr><th>Datum</th><th>Von / An</th><th>Verwendungszweck</th><th>Betrag</th></tr></thead>
+                <tbody>
+                {% for transaction in overview.unsorted %}
+                    <tr>
+                        <td>{{ transaction.date|date:"d.m.Y" }}</td>
+                        <td class="transaction_table__text">{{ transaction.counterparty|default:"–" }}</td>
+                        <td class="transaction_table__text">{{ transaction.description|default:transaction.purpose|default:"–" }}</td>
+                        <td class="transaction_table__amount transaction_table__amount--{% if transaction.amount < 0 %}out{% else %}in{% endif %}">{{ transaction.amount|floatformat:"2g" }} €</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </details>
+    {% endif %}
+
+    {% if overview.months %}
+    <div class="finance_wrapper">
+        <table class="finance_table">
+            <thead>
+                <tr>
+                    <th rowspan="2" class="finance_table__month">Monat</th>
+                    {% for area in overview.areas %}<th colspan="{{ area.span }}" class="finance_table__area">{{ area.label }}</th>{% endfor %}
+                </tr>
+                <tr>
+                    {% for area in overview.areas %}
+                    <th class="finance_table__first">Nachweis</th>
+                    {% if area.has_projects %}<th>Projekt</th>{% endif %}
+                    <th>Bezeichnung</th>
+                    {% for set in area.sets %}<th>{{ set.name }}</th>{% endfor %}
+                    <th>Summe</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            {% for month in overview.months %}
+            <tbody>
+                {% for row in month.rows %}
+                <tr>
+                    {% if forloop.first %}<th rowspan="{{ month.span }}" scope="rowgroup" class="finance_table__month">{{ month.start|date:"F" }}</th>{% endif %}
+                    {% for area, line in row %}
+                    {% if line %}
+                    <td class="finance_table__first">{% if line.receipt %}<a href="{{ line.receipt }}" target="_blank" rel="noopener">Beleg</a>{% endif %}</td>
+                    {% if area.has_projects %}<td>{{ line.project.name|default:"" }}</td>{% endif %}
+                    <td class="finance_table__label{% if line.from_bank %} finance_table__label--bank{% endif %}" title="{{ line.label }}">{{ line.label }}{% if line.bundled %} <small>({{ line.count }})</small>{% endif %}</td>
+                    {% for name in line.categories %}<td>{{ name }}</td>{% endfor %}
+                    {% include "finances/_amount.html" with amount=line.amount %}
+                    {% else %}<td colspan="{{ area.span }}" class="finance_table__first"></td>{% endif %}
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+                {% for label, amounts in month.sums %}
+                <tr class="finance_table__sum">
+                    {% if forloop.first and not month.rows %}<th rowspan="{{ month.span }}" scope="rowgroup" class="finance_table__month">{{ month.start|date:"F" }}</th>{% endif %}
+                    {% for area, amount in amounts %}
+                    <td colspan="{{ area.label_span }}" class="finance_table__first">{{ label }}</td>
+                    {% include "finances/_amount.html" %}
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+                <tr class="finance_table__check">
+                    <th class="finance_table__month">{{ month.end|date:"d.m." }}</th>
+                    <td colspan="{{ overview.span }}">
+                        <div class="finance_check">
+                            {% for account, balance in month.balances %}<span>{{ account.name }}: <strong>{{ balance|floatformat:"2g" }} €</strong></span>{% endfor %}
+                            {% if month.balances|length > 1 %}<span>Vereinsvermögen: <strong>{{ month.assets|floatformat:"2g" }} €</strong></span>{% endif %}
+                            <span>GuV nach Tabelle: <strong>{{ month.booked|floatformat:"2g" }} €</strong></span>
+                            <span>GuV nach Konto: <strong>{{ month.change|floatformat:"2g" }} €</strong></span>
+                            {% if month.correct and not month.open %}<span class="finance_check__result finance_check__result--ok">Korrekt</span>
+                            {% elif month.open %}<span class="finance_check__result">{{ month.open }} Buchung{{ month.open|pluralize:"en" }} offen</span>
+                            {% else %}<span class="finance_check__result">Stimmt nicht überein</span>{% endif %}
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+            {% endfor %}
+        </table>
+    </div>
+    {% else %}
+    <p class="member_panel__hint">Noch keine Buchungen. Lade zuerst eine Umsatzliste der Bank hoch.</p>
+    {% endif %}
+</section>
+{% endblock %}

@@ -5,6 +5,7 @@ from .forms import LoginForm
 from trainer import views as trainer_views
 from members import views as member_views
 from public import views as public_views
+from finances import views as finance_views
 
 # the board pages, under /vorstand/
 board_urlpatterns = [
@@ -41,6 +42,9 @@ board_urlpatterns = [
     path("verwaltung/events/", member_views.EventListView.as_view(),name="event_list"),
     path("verwaltung/oeffentliche-events/", public_views.PublicEventListView.as_view(), name="public_event_list"),
     path("verwaltung/email/", views.board_email, name="board_email"),
+    path("verwaltung/finanzen/", finance_views.year_overview, name="finance_index"),
+    path("verwaltung/finanzen/<int:year>/", finance_views.year_overview, name="finance_year"),
+    path("verwaltung/finanzen/import/", finance_views.import_transactions, name="finance_import"),
     path("ajax/mitglieder/detail_form/<int:pk>", views.member_detail_form,name="get_member_detail_form"),
     path("ajax/mitglieder/detail_form/<int:pk>/update", views.member_detail_update,name="member_detail_form_update"),
     path("ajax/mitglieder/<int:pk>/aktivieren", views.member_activate, name="member_activate"),

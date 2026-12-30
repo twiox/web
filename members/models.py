@@ -248,6 +248,10 @@ class Event(SignupRules, EventDescription, AgeRange):
     )
     # shown above the own description; not copied, so changes and images stay in one place
     show_public_description = models.BooleanField("Öffentliche Beschreibung anzeigen", default=False)
+    # links the event to its bank transactions, see finances.models.Project
+    project = models.ForeignKey(
+        "finances.Project", on_delete=models.SET_NULL, null=True, blank=True, related_name="events", verbose_name="Projekt (Finanzen)"
+    )
 
     participants = models.ManyToManyField(User)
 

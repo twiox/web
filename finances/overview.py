@@ -1,0 +1,180 @@
+"""The table of a year: per month the transactions of the four major categories side by side, their
+sums, and a check whether they add up to what happened on the accounts."""
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from itertools import zip_longest
+
+from .models import Account, CategorySet, MajorCategory, Transaction
+
+
+def transaction_years():
+    return [day.year for day in Transaction.objects.dates("date", "year", order="DESC")]
+
+
+@dataclass
+class Line:
+    """One line of a major category: a transaction, or the bundled ones of a category."""
+
+    label: str
+    project: object
+    categories: list  # the name in each category set, or ""
+    amount: object
+    count: int = 1
+    bundled: bool = False
+    receipt: str = ""
+    from_bank: bool = False  # no own description yet: the label is the purpose
+
+
+@dataclass
+class Area:
+    """One of the major categories, with its columns for the whole year."""
+
+    key: str
+    label: str
+    has_projects: bool = False
+    sets: list = field(default_factory=list)
+
+    @property
+    def span(self):
+        return 3 + self.has_projects + len(self.sets)
+
+    @property
+    def label_span(self):
+        return self.span - 1
+
+
+@dataclass
+class Month:
+    start: date
+    rows: list  # each: [(area, line or None)]
+    sums: list  # [(label, [(area, amount)])]
+    balances: list  # (account, balance)
+    booked: object  # the sorted transactions
+    change: object  # the difference of the balances
+    open: int
+
+    @property
+    def end(self):
+        return end_of_month(self.start)
+
+    @property
+    def assets(self):
+        return sum(balance for _, balance in self.balances)
+
+    @property
+    def correct(self):
+        return self.booked == self.change
+
+    @property
+    def span(self):
+        return len(self.rows) + len(self.sums)
+
+
+def end_of_month(day):
+    return date(day.year + day.month // 12, day.month % 12 + 1, 1) - timedelta(days=1)
+
+
+def make_overview(year):
+    """{"areas": [Area], "span": columns without the month, "months": [Month], "unsorted": [Transaction]},
+    only months with transactions."""
+    transactions = (
+        Transaction.objects.filter(date__year=year).order_by("date", "pk")
+        .select_related("project").prefetch_related("categories__category_set", "project__categories__category_set")
+    )
+    sets = list(CategorySet.objects.all())
+    by_month = defaultdict(lambda: defaultdict(list))
+    projects, unsorted = set(), []
+    for transaction in transactions:
+        by_month[transaction.date.replace(day=1)][transaction.major].append(transaction)
+        if not transaction.major:
+            unsorted.append(transaction)
+        elif transaction.project_id:
+            projects.add(transaction.major)
+    areas = [Area(key, label, key in projects, sets) for key, label in MajorCategory.choices]
+    balances = Balances()
+    return {
+        "areas": areas,
+        "span": sum(area.span for area in areas),
+        "unsorted": unsorted[::-1],  # newest first
+        "months": [make_month(start, by_month[start], areas, sets, balances) for start in sorted(by_month)],
+    }
+
+
+def make_month(start, by_area, areas, sets, balances):
+    lines = [make_lines(by_area[area.key], sets) for area in areas]
+    amounts = [[transaction.amount for transaction in by_area[area.key]] for area in areas]
+    totals = [sum(a) for a in amounts]
+    return Month(
+        start=start,
+        rows=[list(zip(areas, row)) for row in zip_longest(*lines)],
+        sums=[
+            ("Ausgaben", list(zip(areas, [sum(x for x in a if x < 0) for a in amounts]))),
+            ("Einnahmen", list(zip(areas, [sum(x for x in a if x > 0) for a in amounts]))),
+            ("Gesamt", list(zip(areas, totals))),
+        ],
+        balances=balances.at_end_of(start), change=balances.change_in(start),
+        booked=sum(totals),
+        open=len(by_area[""]),  # without a major category
+    )
+
+
+def make_lines(transactions, sets):
+    """Bundled lines first. Only transactions with the same project and categories are put together,
+    so every column stays right."""
+    bundles, single = {}, []
+    for transaction in transactions:
+        categories = transaction.effective_categories
+        names = {category.category_set_id: category.name for category in categories}
+        columns = [names.get(category_set.pk, "") for category_set in sets]
+        bundle = next((category for category in categories if category.is_bundled), None)
+        if bundle:
+            key = (transaction.project_id, *(category.pk for category in categories))
+            if key in bundles:
+                bundles[key].amount += transaction.amount
+                bundles[key].count += 1
+            else:
+                bundles[key] = Line(bundle.bundle_label, transaction.project, columns, transaction.amount, bundled=True)
+        else:
+            single.append(Line(
+                transaction.description or transaction.purpose or transaction.counterparty or "–", transaction.project, columns,
+                transaction.amount, receipt=transaction.invoice_link, from_bank=not transaction.description,
+            ))
+    return [*bundles.values(), *single]
+
+
+class Balances:
+    """The balances of all accounts at the end of any month: from the transactions, for accounts
+    without a transaction list from the balances entered in the admin."""
+
+    def __init__(self):
+        self.accounts = []
+        for account in Account.objects.prefetch_related("balances"):
+            known = {balance.date: balance.balance for balance in account.balances.all()}
+            transactions = list(account.transactions.order_by("date", "pk").values_list("date", "amount", "balance_after"))
+            for day, _, balance in transactions:
+                known[end_of_month(day)] = balance
+            opening = None
+            if transactions:  # the balance before the first transaction, for the first month
+                day, amount, balance = transactions[0]
+                opening = (day, balance - amount)
+            self.accounts.append((account, sorted(known.items()), opening))
+
+    @staticmethod
+    def latest(known, day):
+        return next((balance for known_day, balance in reversed(known) if known_day <= day), None)
+
+    def at_end_of(self, start):
+        found = [(account, self.latest(known, end_of_month(start))) for account, known, _ in self.accounts]
+        return [(account, balance) for account, balance in found if balance is not None]
+
+    def change_in(self, start):
+        change = 0
+        for _, known, opening in self.accounts:
+            after = self.latest(known, end_of_month(start))
+            before = self.latest(known, start - timedelta(days=1))
+            if before is None and opening and opening[0] <= end_of_month(start):
+                before = opening[1]
+            if after is not None and before is not None:
+                change += after - before
+        return change

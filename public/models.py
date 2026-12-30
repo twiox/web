@@ -135,6 +135,10 @@ class PublicEvent(SignupRules, EventDescription, models.Model):
 
     # board members in charge of the event, shown as contact on its page
     responsible = models.ManyToManyField(Chairman, verbose_name="Verantwortlich", blank=True, related_name="public_events")
+    # links the event to its bank transactions, see finances.models.Project
+    project = models.ForeignKey(
+        "finances.Project", on_delete=models.SET_NULL, null=True, blank=True, related_name="public_events", verbose_name="Projekt (Finanzen)"
+    )
 
     #if we query over events, we want the most recent one firsthand
     class Meta:

@@ -252,11 +252,12 @@ class EventCreateView(LoginRequiredMixin, PrivilegedRequiredMixin, CreateView):
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
+        kwargs["board"] = is_board(self.request.user)
         if self.public_event:
             source = self.public_event
             kwargs["instance"] = Event(
                 public_event=source, show_public_description=True, costs=0, info_only=source.info_only,
-                **{name: getattr(source, name) for name in ["title", "place", "start_date", "end_date", "deadline", "hinweis"]},
+                **{name: getattr(source, name) for name in ["title", "place", "start_date", "end_date", "deadline", "hinweis", "project"]},
             )
         return kwargs
 
@@ -274,6 +275,8 @@ class EventUpdateView(LoginRequiredMixin, PrivilegedRequiredMixin, UpdateView):
     form_class = EventForm
     # who can update the event?
 
+    def get_form_kwargs(self):
+        return {**super().get_form_kwargs(), "board": is_board(self.request.user)}
 
     def form_valid(self, form):
         messages.add_message(self.request, messages.SUCCESS, "Veranstaltung geändert")

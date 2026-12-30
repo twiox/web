@@ -4,6 +4,7 @@ from decimal import Decimal, InvalidOperation
 from django import forms
 from django.db.models import Q
 from accounts.forms import MdcFormMixin, date_widget
+from finances.models import Project
 from .event_content import clean_content
 from .models import Event, EventAsset, Message, Session, Spot, Document, Trainer
 
@@ -180,6 +181,12 @@ class EventContentMixin:
         return event
 
 
+def limit_projects(form):
+    """Only active projects can be chosen, plus the one the event already has."""
+    form.fields["project"].queryset = Project.objects.filter(Q(active=True) | Q(pk=form.instance.project_id))
+    form.fields["project"].empty_label = "– keins –"
+
+
 class EventForm(EventContentMixin, MdcFormMixin, forms.ModelForm):
     start_date = forms.DateTimeField(label="Beginn", widget=date_widget())
     end_date = forms.DateTimeField(label="Ende", widget=date_widget())
@@ -194,7 +201,7 @@ class EventForm(EventContentMixin, MdcFormMixin, forms.ModelForm):
         fields = [
             "title", "place", "costs", "start_date", "end_date", "deadline", "hinweis",
             "info_only", "ask_ticket", "min_age", "max_age", "content",
-            "meeting_point", "meeting_lat", "meeting_long", "show_public_description",
+            "meeting_point", "meeting_lat", "meeting_long", "show_public_description", "project",
         ]
         labels = {
             "title": "Titel",
@@ -205,8 +212,12 @@ class EventForm(EventContentMixin, MdcFormMixin, forms.ModelForm):
             "meeting_point": "Beschreibung (z.B. Haupteingang)",
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, board=False, **kwargs):
         super().__init__(*args, **kwargs)
+        if board:
+            limit_projects(self)
+        else:
+            del self.fields["project"]  # the finances are for the board only
         self.fields["costs"].required = True
         for name in ["info_only", "ask_ticket", "show_public_description"]:
             self.fields[name].widget.attrs.pop("class", None)  # not rendered as text fields

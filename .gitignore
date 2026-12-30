@@ -15,6 +15,9 @@ media/contacts/*
 media/uploads/
 twio_web/secrets.py
 api_key.txt
+# bank exports (names, IBANs)
+/Umsaetze*.csv
+.~lock.*
 *static/CACHE/*
 .idea/*
 
