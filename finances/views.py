@@ -14,7 +14,7 @@ from members.breadcrumbs import trail
 from members.roles import board_required
 
 from .importer import FileError, decode, make_plan, read_file, save_plan
-from .models import Category, CategorySet, MajorCategory
+from .models import Category, CategorySet, MajorCategory, Transaction
 from .overview import make_category_tables, make_overview, transaction_years
 
 IMPORT_SALT = "finances.import"
@@ -66,16 +66,73 @@ def import_transactions(request):
 @login_required
 @board_required
 def year_overview(request, year=None):
-    """The table of a year, by default the latest one with transactions."""
+    """The table of a year, by default the latest one with transactions.
+
+    ?teil=tabelle is only the table (htmx, after sorting and to open a group), ?offen=<Line.group> the opened groups.
+    """
     years = transaction_years()
     if year is None:
         year = years[0] if years else date.today().year
     elif year not in years:
         raise Http404
+    context = {"year": year, "overview": make_overview(year, request.GET.getlist("offen")), "form": CategoryForm()}
+    if request.GET.get("teil") == "tabelle":
+        return render(request, "finances/_table.html", {**context, "refresh": True})
     return render(request, "finances/overview.html", {
-        **trail(request, "vorstand", f"Finanzen {year}", step="finanzen"),
-        "years": years, "year": year, "overview": make_overview(year), "form": CategoryForm(),
+        **trail(request, "vorstand", f"Finanzen {year}", step="finanzen"), **context, "years": years,
     })
+
+
+@login_required
+@board_required
+@require_POST
+def transaction_area(request, pk):
+    """Quick sort (htmx): an unsorted transaction gets its area. Without an area it goes back to the unsorted ones."""
+    booking = get_object_or_404(Transaction.objects.select_related("project"), pk=pk)
+    area = request.POST.get("area", "")
+    changed = {"HX-Trigger": "finance-changed"}  # the table reloads itself
+    if area:
+        if area not in MajorCategory.values:
+            raise Http404
+        if not booking.major:  # otherwise somebody else was faster
+            booking.major_category = area
+            booking.save(update_fields=["major_category"])
+        return HttpResponse(headers=changed)
+    with transaction.atomic():
+        booking.major_category = ""
+        if booking.major:  # the area comes from the project
+            booking.project = None
+        booking.save(update_fields=["major_category", "project"])
+        booking.categories.clear()  # they belong to the old area
+    unsorted = make_overview(booking.date.year)["unsorted"]
+    response = render(request, "finances/_unsorted_rows.html", {"unsorted": unsorted})
+    response.headers["HX-Trigger"] = changed["HX-Trigger"]
+    return response
+
+
+@login_required
+@board_required
+@require_POST
+def transaction_category(request, pk, set_pk):
+    """Slow sort (htmx): the category of one set. Empty: none, or the project's. Answers with the new sums of the set."""
+    booking = get_object_or_404(Transaction.objects.select_related("project"), pk=pk)
+    category_set = get_object_or_404(CategorySet, pk=set_pk)
+    own = booking.categories.filter(category_set=category_set)
+    category = None
+    if chosen := request.POST.get("category"):
+        category = get_object_or_404(
+            category_set.categories.filter(major_category=booking.major), pk=chosen if chosen.isdigit() else 0
+        )
+        if not category.active and category not in own:
+            raise Http404
+    with transaction.atomic():
+        booking.categories.remove(*own)
+        if category:
+            booking.categories.add(category)
+    if not booking.major:  # sent back to the unsorted ones in the meantime
+        return HttpResponse(headers={"HX-Trigger": "finance-changed"})
+    table, = make_category_tables(booking.date.year, [category_set], [booking.major])
+    return render(request, "finances/_category_table.html", {"table": table, "form": CategoryForm(), "oob": True})
 
 
 class CategoryForm(forms.ModelForm):
@@ -83,7 +140,7 @@ class CategoryForm(forms.ModelForm):
 
     class Meta:
         model = Category
-        fields = ["description", "name", "automatic_for", "bundled", "active"]
+        fields = ["description", "name", "automatic_for", "collapsible", "active"]
         widgets = {
             "description": forms.TextInput(attrs={"placeholder": "Beschreibung", "aria-label": "Beschreibung"}),
             "name": forms.TextInput(attrs={"placeholder": "Kürzel", "aria-label": "Kürzel"}),
@@ -92,7 +149,7 @@ class CategoryForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if self.instance.pk is None:
-            for name in ["automatic_for", "bundled", "active"]:
+            for name in ["automatic_for", "collapsible", "active"]:
                 del self.fields[name]
         elif self.instance.major_category != MajorCategory.IDEELL:
             del self.fields["automatic_for"]

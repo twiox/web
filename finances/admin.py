@@ -26,7 +26,7 @@ class CategorySetAdmin(admin.ModelAdmin):
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
-    list_display = ["name", "description", "major_category", "category_set", "automatic_for", "bundled", "active"]
+    list_display = ["name", "description", "major_category", "category_set", "automatic_for", "collapsible", "active"]
     list_filter = ["major_category", "category_set", "active"]
     actions = None  # the bulk delete would skip the check below
 

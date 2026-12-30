@@ -14,16 +14,29 @@ def transaction_years():
 
 @dataclass
 class Line:
-    """One line of a major category: a transaction, or the bundled ones of a category."""
+    """One line of a major category: a transaction, or the collapsed ones of a category."""
 
     label: str
     project: object
     categories: list  # the name in each category set, or ""
     amount: object
     count: int = 1
-    bundled: bool = False
+    group: str = ""  # only the line of a collapsible category: its key
+    opened: bool = False
+    in_group: bool = False  # listed below the line of its opened group
     receipt: str = ""
     from_bank: bool = False  # no own description yet: the label is the purpose
+    transaction: object = None  # not for a group; it can be sorted
+    choices: list = field(default_factory=list)  # a Choice per set, not for a group
+
+
+@dataclass
+class Choice:
+    """The dropdown of a category set: the transaction's own category, or without one the project's."""
+
+    category_set: object
+    own: object
+    inherited: object
 
 
 @dataclass
@@ -118,9 +131,9 @@ def make_category_tables(year, sets, areas, transactions=None):
     return tables
 
 
-def make_overview(year):
+def make_overview(year, opened=()):
     """{"areas": [Area], "span": columns without the month, "months": [Month], "unsorted": [Transaction]},
-    only months with transactions."""
+    only months with transactions. opened: the groups (Line.group) whose transactions are listed."""
     transactions = list(year_transactions(year))
     sets = list(CategorySet.objects.all())
     by_month = defaultdict(lambda: defaultdict(list))
@@ -140,12 +153,12 @@ def make_overview(year):
         "areas": areas,
         "span": sum(area.span for area in areas),
         "unsorted": unsorted[::-1],  # newest first
-        "months": [make_month(start, by_month[start], areas, sets, balances) for start in sorted(by_month)],
+        "months": [make_month(start, by_month[start], areas, sets, balances, opened) for start in sorted(by_month)],
     }
 
 
-def make_month(start, by_area, areas, sets, balances):
-    lines = [make_lines(by_area[area.key], sets) for area in areas]
+def make_month(start, by_area, areas, sets, balances, opened):
+    lines = [make_lines(by_area[area.key], sets, opened) for area in areas]
     amounts = [[transaction.amount for transaction in by_area[area.key]] for area in areas]
     totals = [sum(a) for a in amounts]
     return Month(
@@ -162,28 +175,42 @@ def make_month(start, by_area, areas, sets, balances):
     )
 
 
-def make_lines(transactions, sets):
-    """Bundled lines first. Only transactions with the same project and categories are put together,
-    so every column stays right."""
-    bundles, single = {}, []
+def make_lines(transactions, sets, opened):
+    """The collapsible categories first, one line each, followed by their transactions if opened. Only transactions
+    with the same project and categories are put together, so every column stays right."""
+    groups, single = {}, []
     for transaction in transactions:
         categories = transaction.effective_categories
         names = {category.category_set_id: category.name for category in categories}
-        columns = [names.get(category_set.pk, "") for category_set in sets]
-        bundle = next((category for category in categories if category.is_bundled), None)
-        if bundle:
-            key = (transaction.project_id, *(category.pk for category in categories))
-            if key in bundles:
-                bundles[key].amount += transaction.amount
-                bundles[key].count += 1
-            else:
-                bundles[key] = Line(bundle.bundle_label, transaction.project, columns, transaction.amount, bundled=True)
-        else:
-            single.append(Line(
-                transaction.description or transaction.purpose or transaction.counterparty or "–", transaction.project, columns,
-                transaction.amount, receipt=transaction.invoice_link, from_bank=not transaction.description,
-            ))
-    return [*bundles.values(), *single]
+        line = Line(
+            transaction.description or transaction.purpose or transaction.counterparty or "–", transaction.project,
+            [names.get(category_set.pk, "") for category_set in sets], transaction.amount,
+            receipt=transaction.invoice_link, from_bank=not transaction.description,
+            transaction=transaction, choices=make_choices(transaction, sets),
+        )
+        collapsible = next((category for category in categories if category.collapsible), None)
+        if not collapsible:
+            single.append(line)
+            continue
+        key = "-".join(map(str, [f"{transaction.date:%Y-%m}", transaction.project_id or 0, *(c.pk for c in categories)]))
+        if key not in groups:
+            groups[key] = Line(collapsible.group_label, line.project, line.categories, 0, count=0, group=key, opened=key in opened), []
+        group, members = groups[key]
+        group.amount += line.amount
+        group.count += 1
+        if group.opened:
+            line.in_group = True
+            members.append(line)
+    return [*(line for group, members in groups.values() for line in [group, *members]), *single]
+
+
+def make_choices(transaction, sets):
+    def by_set(categories):
+        return {category.category_set_id: category for category in categories if category.major_category == transaction.major}
+
+    own = by_set(transaction.categories.all())
+    inherited = by_set(transaction.project.categories.all()) if transaction.project else {}
+    return [Choice(category_set, own.get(category_set.pk), inherited.get(category_set.pk)) for category_set in sets]
 
 
 class Balances:

@@ -4015,6 +4015,80 @@ section.finance_page, .frame:has(> .finance_page){
         }
     }
 }
+// quick sort: fixed columns and buttons at the top of the row, so they stay below the mouse
+.unsorted:not(:has(#unsorted_rows tr)){
+    display: none;
+}
+.unsorted_table{
+    table-layout: fixed;
+    min-width: 1000px;
+    td{
+        vertical-align: top;
+    }
+    th:nth-child(1){ width: 100px; }
+    th:nth-child(2){ width: 22%; }
+    th:nth-child(4){ width: 110px; }
+    th:nth-child(5){ width: 410px; }
+    &__areas button{
+        padding: 2px 8px;
+        border: 1px solid $primary;
+        border-radius: 4px;
+        background: none;
+        cursor: pointer;
+        &:hover{
+            background-color: $primary;
+        }
+    }
+}
+.finance_table{
+    td.finance_table__choice{
+        padding: 0;
+        select{
+            width: 100%;
+            min-width: 130px;
+            padding: 5px 4px;
+            border: none;
+            background-color: transparent;
+            cursor: pointer;
+            appearance: auto;  // with the arrow
+        }
+        option{
+            background-color: $tertiary_bg;
+        }
+    }
+    // the line of a collapsible category; the checkbox is only there for the keyboard and for htmx
+    &__group{
+        cursor: pointer;
+        input{
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+        }
+        i{
+            width: 14px;
+            font-size: 0.75em;
+            transition: transform 0.1s;
+        }
+        input:checked + i{
+            transform: rotate(90deg);
+        }
+        input:focus-visible + i{
+            outline: 2px solid $primary;
+        }
+    }
+    td.finance_table__label--in_group{
+        padding-left: 28px;
+    }
+    &__undo{
+        padding: 0 4px;
+        background: none;
+        cursor: pointer;
+        opacity: 0.35;
+        &:hover, &:focus-visible{
+            opacity: 1;
+        }
+    }
+}
 // the categories of an area below its columns
 .finance_table td.finance_table__categories{
     padding: $padding_big $padding_small;
@@ -4144,6 +4218,15 @@ section.finance_page, .frame:has(> .finance_page){
         input, select{
             background-color: white;
             border: 1px solid $line;
+        }
+        .finance_table td.finance_table__choice select{
+            border: none;
+        }
+        .finance_table__choice option{
+            background-color: white;
+        }
+        .unsorted_table__areas button:hover{
+            color: white;
         }
     }
 }

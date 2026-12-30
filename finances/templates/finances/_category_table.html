@@ -1,7 +1,8 @@
 {# the categories of one set in one area, with their sums of the year; replaces itself (htmx, finances.views.category_table) #}
 {% url 'finance_categories' table.year table.category_set.pk table.area as table_url %}
-<form class="category_table" hx-post="{{ table_url }}" hx-target="this" hx-swap="outerHTML">
+<form class="category_table" id="categories_{{ table.category_set.pk }}_{{ table.area }}"{% if oob %} hx-swap-oob="true"{% endif %} hx-post="{{ table_url }}" hx-target="this" hx-swap="outerHTML">
     {% csrf_token %}
+    <template id="options_{{ table.category_set.pk }}_{{ table.area }}">{% for category, _ in table.rows %}{% if category.active %}<option value="{{ category.pk }}">{{ category.name }}</option>{% endif %}{% endfor %}</template>
     {% if editing %}<input type="hidden" name="category" value="{{ editing.pk }}">{% endif %}
     <table aria-label="{{ table.category_set.name }}, {{ table.area_label }}">
         <thead><tr><th>Beschreibung</th><th>{{ table.category_set.name }}</th><th>Bilanz {{ table.year }}</th><th></th></tr></thead>
@@ -19,7 +20,7 @@
             </tr>
             <tr>
                 <td colspan="4" class="category_table__options">
-                    <label>{{ form.bundled }} zusammenfassen</label>
+                    <label>{{ form.collapsible }} zusammenklappbar</label>
                     <label>{{ form.active }} auswählbar</label>
                     {% if form.automatic_for %}<label>automatisch für {{ form.automatic_for }}</label>{% endif %}
                 </td>

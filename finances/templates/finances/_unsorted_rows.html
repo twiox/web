@@ -1,0 +1,15 @@
+{% for transaction in unsorted %}
+<tr>
+    <td>{{ transaction.date|date:"d.m.Y" }}</td>
+    <td class="transaction_table__text">{{ transaction.counterparty|default:"–" }}</td>
+    <td class="transaction_table__text">{{ transaction.description|default:transaction.purpose|default:"–" }}</td>
+    <td class="transaction_table__amount transaction_table__amount--{% if transaction.amount < 0 %}out{% else %}in{% endif %}">{{ transaction.amount|floatformat:"2g" }} €</td>
+    <td class="unsorted_table__areas" hx-target="closest tr" hx-swap="delete">
+        {% url 'finance_transaction_area' transaction.pk as url %}
+        <button type="button" hx-post="{{ url }}" name="area" value="ideell" title="Ideeller Bereich">Ideell</button>
+        <button type="button" hx-post="{{ url }}" name="area" value="zweckbetrieb" title="Zweckbetrieb">Zweckbetrieb</button>
+        <button type="button" hx-post="{{ url }}" name="area" value="wirtschaftlich" title="Wirtschaftlicher Geschäftsbetrieb">Wirtschaftlich</button>
+        <button type="button" hx-post="{{ url }}" name="area" value="vermoegen" title="Vermögensverwaltung">Vermögen</button>
+    </td>
+</tr>
+{% endfor %}

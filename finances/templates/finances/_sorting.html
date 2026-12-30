@@ -1,0 +1,26 @@
+{# the dropdowns of the transactions get their options from the category tables, so new categories are there at once #}
+<script>
+    (function () {
+        function fill(select) {
+            const source = document.getElementById(select.dataset.options);
+            if (!source) return;
+            const [empty, ...others] = select.options;
+            const own = others.find((option) => option.selected);
+            const options = [...source.content.cloneNode(true).children];
+            // a hidden category stays where it is used
+            if (own && !options.some((option) => option.value === own.value)) options.push(own);
+            const value = select.value;
+            select.replaceChildren(empty, ...options);
+            select.value = value;
+        }
+        // fires for the page and for everything htmx puts into it
+        document.addEventListener('htmx:load', (event) => {
+            const element = event.detail.elt;
+            const source = element.matches('.category_table') && element.querySelector('template');
+            (source ? document.querySelectorAll(`[data-options="${source.id}"]`) : element.querySelectorAll('[data-options]')).forEach(fill);
+        });
+        ['htmx:responseError', 'htmx:sendError'].forEach((name) => document.addEventListener(name, () => {
+            alert('Das wurde nicht gespeichert. Bitte lade die Seite neu und versuche es noch einmal.');
+        }));
+    })();
+</script>

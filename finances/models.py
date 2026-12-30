@@ -47,8 +47,8 @@ class Category(models.Model):
     description = models.CharField("Beschreibung", max_length=200, blank=True)
     # null instead of "": only one category per set for each, but any number without
     automatic_for = models.CharField("Automatisch für", max_length=20, choices=AUTOMATIC, null=True, blank=True)
-    bundled = models.BooleanField(
-        "In der Übersicht zusammenfassen", default=False, help_text="Mitgliedsbeiträge und TAE sind immer zusammengefasst."
+    collapsible = models.BooleanField(
+        "Zusammenklappbar", default=False, help_text="In der Übersicht eine Zeile pro Monat, die sich aufklappen lässt."
     )
     # switched off instead of deleted, so old transactions keep their category
     active = models.BooleanField("Aktiv", default=True)
@@ -71,11 +71,7 @@ class Category(models.Model):
             raise ValidationError({"major_category": "Die Kategorie wird schon verwendet, ihr Bereich kann nicht mehr geändert werden."})
 
     @property
-    def is_bundled(self):
-        return self.bundled or bool(self.automatic_for)
-
-    @property
-    def bundle_label(self):
+    def group_label(self):
         return self.get_automatic_for_display() or self.name
 
     @property

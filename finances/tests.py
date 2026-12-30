@@ -183,8 +183,8 @@ class ImportTests(TestCase):
 class OverviewTests(TestCase):
     def setUp(self):
         self.tax = CategorySet.objects.create(name="AfS")
-        self.fee = self.tax.categories.create(name="mb", major_category="ideell", automatic_for=Category.MEMBERSHIP_FEE)
-        self.honorary = self.tax.categories.create(name="ib_sos2", major_category="ideell", bundled=True)
+        self.fee = self.tax.categories.create(name="mb", major_category="ideell", automatic_for=Category.MEMBERSHIP_FEE, collapsible=True)
+        self.honorary = self.tax.categories.create(name="ib_sos2", major_category="ideell", collapsible=True)
         save_plan(make_plan(read_file(export(
             booking("30.10.2026", "10.00", "Oktober"), booking("02.11.2026", "20.00"), booking("03.11.2026", "10.00"),
             booking("04.11.2026", "-5.00", "Miete"), booking("05.11.2026", "-20.00"), booking("06.11.2026", "-10.00", "langer Zweck"),
@@ -236,6 +236,59 @@ class OverviewTests(TestCase):
         Transaction.objects.all().delete()
         self.assertContains(self.client.get(reverse("finance_index")), "Noch keine Buchungen")
 
+    def test_quick_sort(self):
+        Transaction.objects.filter(pk=self.rent.pk).update(major_category="")
+        url = reverse("finance_transaction_area", args=[self.rent.pk])
+        self.client.force_login(User.objects.create(username="member"))
+        self.assertEqual(self.client.post(url, {"area": "ideell"}).status_code, 403)
+        self.client.force_login(User.objects.create(username="board", is_superuser=True))
+        self.assertEqual(self.client.post(url, {"area": "x"}).status_code, 404)
+        for area in ["zweckbetrieb", "ideell"]:  # the first one wins
+            response = self.client.post(url, {"area": area})
+            self.assertEqual((response.content, response.headers["HX-Trigger"]), (b"", "finance-changed"))
+        self.rent.refresh_from_db()
+        self.assertEqual(self.rent.major, "zweckbetrieb")
+        table = self.client.get(reverse("finance_year", args=[2026]), {"teil": "tabelle"})
+        self.assertContains(table, "0 Buchungen ohne Bereich")
+        # and back, also if the area comes from a project
+        self.rent.major_category = ""
+        self.rent.project = Project.objects.create(name="Jam", tag="jam", major_category="ideell")
+        self.rent.save()
+        self.rent.categories.add(self.honorary)
+        self.assertContains(self.client.post(url), "Miete")
+        self.rent.refresh_from_db()
+        self.assertEqual((self.rent.major, self.rent.project, self.rent.categories.count()), ("", None, 0))
+
+    def test_slow_sort(self):
+        rooms = self.tax.categories.create(name="halle", major_category="ideell")
+        other_area = self.tax.categories.create(name="kurs", major_category="zweckbetrieb")
+        hidden = self.tax.categories.create(name="alt", major_category="ideell", active=False)
+        other_set = CategorySet.objects.create(name="LSB").categories.create(name="x", major_category="ideell")
+        self.rent.categories.add(other_set)
+        url = reverse("finance_transaction_category", args=[self.rent.pk, self.tax.pk])
+        self.client.force_login(User.objects.create(username="member"))
+        self.assertEqual(self.client.post(url, {"category": rooms.pk}).status_code, 403)
+        self.client.force_login(User.objects.create(username="board", is_superuser=True))
+        for category in [self.honorary, rooms]:
+            self.assertContains(self.client.post(url, {"category": category.pk}), "hx-swap-oob")
+            self.assertEqual(set(self.rent.categories.all()), {category, other_set})
+        for wrong in [other_area.pk, hidden.pk, other_set.pk, "x"]:
+            self.assertEqual(self.client.post(url, {"category": wrong}).status_code, 404)
+        self.assertEqual(set(self.rent.categories.all()), {rooms, other_set})
+        self.client.post(url, {"category": ""})
+        self.assertEqual(set(self.rent.categories.all()), {other_set})
+
+    def test_open_group(self):
+        group = self.november().rows[0][0][1].group
+        lines = [row[0][1] for row in make_overview(2026, [group])["months"][-1].rows]
+        self.assertEqual([(line.amount, line.count, line.in_group) for line in lines], [
+            (30, 2, False), (20, 1, True), (10, 1, True), (-30, 2, False), (-5, 1, False),
+        ])
+        self.client.force_login(User.objects.create(username="board", is_superuser=True))
+        url = reverse("finance_transaction_category", args=[lines[1].transaction.pk, self.tax.pk])
+        self.assertNotContains(self.client.get(reverse("finance_index")), url)
+        self.assertContains(self.client.get(reverse("finance_index"), {"teil": "tabelle", "offen": group}), url)
+
     def test_category_sums(self):
         ideell = make_overview(2026)["areas"][0].tables[0]
         self.assertEqual([(category.name, amount) for category, amount in ideell.rows], [("ib_sos2", -30), ("mb", 30)])
@@ -252,9 +305,9 @@ class OverviewTests(TestCase):
         self.assertContains(self.client.post(url, {"name": "kur"}), "form_error")  # there already
         self.assertContains(self.client.post(url, {"name": ""}), "form_error")
         self.assertContains(self.client.get(url, {"bearbeiten": category.pk}), 'name="category"')
-        self.client.post(url, {"category": category.pk, "name": "kurs", "bundled": "on"})
+        self.client.post(url, {"category": category.pk, "name": "kurs", "collapsible": "on"})
         category.refresh_from_db()
-        self.assertEqual((category.name, category.bundled, category.active), ("kurs", True, False))
+        self.assertEqual((category.name, category.collapsible, category.active), ("kurs", True, False))
         self.client.post(url, {"delete": category.pk, "name": ""})
         self.assertFalse(Category.objects.filter(name="kurs").exists())
         # used, and only reached through its own area
