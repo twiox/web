@@ -50,6 +50,7 @@ board_urlpatterns = [
     path("verwaltung/finanzen/buchung/<int:pk>/kategorie/<int:set_pk>/", finance_views.transaction_category, name="finance_transaction_category"),
     path("verwaltung/finanzen/buchung/<int:pk>/bezeichnung/", finance_views.transaction_description, name="finance_transaction_description"),
     path("verwaltung/finanzen/buchung/<int:pk>/beleg/", finance_views.transaction_receipt, name="finance_transaction_receipt"),
+    path("verwaltung/finanzen/buchung/<int:pk>/aufteilen/", finance_views.transaction_split, name="finance_transaction_split"),
     path("verwaltung/finanzen/buchung/<int:pk>/projekt/", finance_views.transaction_project, name="finance_transaction_project"),
     path("verwaltung/finanzen/projekte/", finance_views.project_list, name="finance_projects"),
     path("verwaltung/finanzen/projekte/neu/", finance_views.project_edit, name="finance_project_create"),

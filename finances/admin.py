@@ -69,7 +69,7 @@ class TransactionAdmin(admin.ModelAdmin):
     list_select_related = ["project"]
     search_fields = ["sender", "recipient", "purpose", "description"]
     date_hierarchy = "date"
-    raw_id_fields = ["profile", "trainer_invoice"]
+    raw_id_fields = ["profile", "trainer_invoice", "split_from"]
 
     def get_queryset(self, request):
         return super().get_queryset(request).prefetch_related("categories__category_set", "project__categories__category_set")

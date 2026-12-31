@@ -43,6 +43,8 @@
         {% include "finances/_table.html" %}
     </div>
 
+    <dialog class="confirm_dialog confirm_dialog--info" id="split_dialog" aria-label="Buchung aufteilen"></dialog>
+
     <form method="POST" action="{% url 'finance_category_set_create' year %}" class="category_set_form">
         {% csrf_token %}
         <label for="category_set_name">Neues Kategorien-Set</label>

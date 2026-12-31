@@ -55,7 +55,9 @@
             </td>
             {% empty %}{% for name in line.categories %}<td>{{ name }}</td>{% endfor %}{% endfor %}
             {% include "finances/_amount.html" with amount=line.amount %}
-            <td class="finance_table__end">{% if line.transaction %}<button type="button" class="finance_table__undo" title="Zurück zu den Buchungen ohne Bereich{% if not line.transaction.major_category %} (entfernt auch das Projekt){% endif %}"
+            <td class="finance_table__end">{% if line.transaction %}<button type="button" class="finance_table__undo{% if line.transaction.split_from_id %} finance_table__undo--part{% endif %}" title="{% if line.transaction.split_from_id %}Teil einer Buchung: weiter aufteilen oder zusammenfügen{% else %}Aufteilen{% endif %}"
+            hx-get="{% url 'finance_transaction_split' line.transaction.pk %}" hx-target="#split_dialog" hx-swap="innerHTML"><i class="fas fa-cut"></i></button>
+                <button type="button" class="finance_table__undo" title="Zurück zu den Buchungen ohne Bereich{% if not line.transaction.major_category %} (entfernt auch das Projekt){% endif %}"
                 hx-post="{% url 'finance_transaction_area' line.transaction.pk %}" hx-target="#unsorted_rows"><i class="fas fa-undo"></i></button>{% endif %}</td>
             {% else %}<td colspan="{{ area.span }}" class="finance_table__first"></td>{% endif %}
             {% endfor %}

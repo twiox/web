@@ -4029,7 +4029,7 @@ section.finance_page, .frame:has(> .finance_page){
     th:nth-child(1){ width: 100px; }
     th:nth-child(2){ width: 22%; }
     th:nth-child(4){ width: 110px; }
-    th:nth-child(5){ width: 545px; }
+    th:nth-child(5){ width: 590px; }
     &__areas button.unsorted_table__transfer{
         border-color: grey;
     }
@@ -4098,6 +4098,13 @@ section.finance_page, .frame:has(> .finance_page){
                 outline: 2px solid $primary;
                 outline-offset: -2px;
             }
+        }
+    }
+    // part of a split transaction
+    .finance_table__undo--part{
+        opacity: 1;
+        i{
+            color: $primary;
         }
     }
     td.finance_table__text{
@@ -4178,6 +4185,21 @@ section.finance_page, .frame:has(> .finance_page){
         padding: 0;
         font-size: inherit;
         color: $primary_hover;
+    }
+}
+.split_form{
+    label, input{
+        display: block;
+    }
+    label{
+        margin-top: $padding_small;
+    }
+    input{
+        width: 100%;
+        box-sizing: border-box;
+        padding: 6px $padding_small;
+        border: 1px solid $quartiary_bg;
+        background-color: $secondary_bg;
     }
 }
 // the switch for income and costs of the categories (_view_options.html)
@@ -4293,7 +4315,7 @@ html:not(.finance_split) :is(.category_table__split, .finance_table__split span:
         .finance_check__result--ok{
             background-color: #38761d;
         }
-        .session_card, .archive_month summary, .member_table_wrapper, .finance_table, .year_summary, .member_table tbody tr:hover{
+        .confirm_dialog, .session_card, .archive_month summary, .member_table_wrapper, .finance_table, .year_summary, .member_table tbody tr:hover{
             background-color: white;
         }
         .summary_table{
@@ -4317,6 +4339,9 @@ html:not(.finance_split) :is(.category_table__split, .finance_table__split span:
             .finance_table__first, th.finance_table__area{
                 border-left: 2px solid $text;
             }
+        }
+        .finance_table .finance_table__undo--part i{
+            color: $primary;
         }
         .finance_table__sum td{
             background-color: #efefef;

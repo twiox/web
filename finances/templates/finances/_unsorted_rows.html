@@ -11,6 +11,8 @@
         <button type="button" hx-post="{{ url }}" name="area" value="wirtschaftlich" title="Wirtschaftlicher Geschäftsbetrieb">Wirtschaftlich</button>
         <button type="button" hx-post="{{ url }}" name="area" value="vermoegen" title="Vermögensverwaltung">Vermögen</button>
         <button type="button" class="unsorted_table__transfer" hx-post="{{ url }}" name="area" value="umbuchung" title="Zwischen eigenen Konten: zählt nicht als Einnahme oder Ausgabe">Umbuchung</button>
+        <button type="button" class="unsorted_table__transfer" title="{% if transaction.split_from_id %}Teil einer Buchung: weiter aufteilen oder zusammenfügen{% else %}Aufteilen{% endif %}"
+            hx-get="{% url 'finance_transaction_split' transaction.pk %}" hx-target="#split_dialog" hx-swap="innerHTML"><i class="fas fa-cut"></i></button>
     </td>
 </tr>
 {% endfor %}

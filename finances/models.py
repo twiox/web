@@ -6,9 +6,10 @@ import re
 import unicodedata
 
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction as db_transaction
 from django.db.models import Case, F, Value, When
 from django.db.models.functions import Coalesce, NullIf
+from django.utils.formats import number_format
 
 
 class MajorCategory(models.TextChoices):
@@ -196,6 +197,14 @@ class AccountBalance(models.Model):
 
 
 class TransactionQuerySet(models.QuerySet):
+    def from_bank(self):
+        """As in the bank's list: for the balances and to recognise known ones. Without the parts of a split one."""
+        return self.filter(split_from=None)
+
+    def booked(self):
+        """What is sorted and summed up: the parts instead of the transaction they were split from."""
+        return self.filter(parts=None)
+
     def with_major(self):
         """Adds effective_major: the own major category, else the project's. For filters and sums;
         a single transaction has the property major."""
@@ -224,6 +233,11 @@ class Transaction(Categorized):
     mandate_reference = models.CharField("Mandatsreferenz", max_length=40, blank=True)
 
     # added by the club
+    # the parts of e.g. a returned debit (the fee and the bank's charge). They add up to the amount of the bank's
+    # transaction, which stays as it is; see split() and booked()
+    split_from = models.ForeignKey(
+        "self", on_delete=models.CASCADE, null=True, blank=True, related_name="parts", verbose_name="Teil von"
+    )
     # between two own accounts: neither income nor costs, so it has no area
     transfer = models.BooleanField("Umbuchung", default=False, help_text="Zwischen eigenen Konten, zählt nicht als Einnahme oder Ausgabe.")
     description = models.CharField("Bezeichnung", max_length=200, blank=True, help_text="Für die Übersicht, statt des Verwendungszwecks.")
@@ -263,8 +277,30 @@ class Transaction(Categorized):
     @property
     def bank_details(self):
         """Everything the bank tells about it, for the hover text: who it is from or to, and the purpose."""
+        part = f"Teil von {number_format(self.split_from.amount, 2)} €" if self.split_from else ""
         who = f"{'Von' if self.amount > 0 else 'An'}: {self.counterparty}" if self.counterparty else ""
-        return "\n".join(filter(None, [who, self.purpose]))
+        return "\n".join(filter(None, [part, who, self.purpose]))
+
+    @db_transaction.atomic
+    def split(self, amount, description=""):
+        """Takes a part with this amount off, unsorted. The rest keeps everything else. A part can be split again."""
+        original = self.split_from or self
+        common = {
+            name: getattr(self, name)
+            for name in ["account", "sender", "recipient", "date", "purpose", "balance_after", "mandate_reference", "invoice_link"]
+        }
+        if self.split_from:
+            self.amount -= amount
+            self.save(update_fields=["amount"])
+        else:
+            rest = Transaction.objects.create(
+                **common, split_from=self, amount=self.amount - amount,
+                **{name: getattr(self, name) for name in [
+                    "major_category", "transfer", "description", "project", "profile", "trainer_invoice", "funding_tag",
+                ]},
+            )
+            rest.categories.set(self.categories.all())
+        return Transaction.objects.create(**common, split_from=original, amount=amount, description=description)
 
     @property
     def major(self):

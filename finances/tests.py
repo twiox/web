@@ -360,6 +360,54 @@ class OverviewTests(TestCase):
         self.client.post(url)
         self.assertEqual(make_overview(2026)["unsorted"], [self.rent])
 
+    def test_split(self):
+        bank = self.tax.categories.create(name="bank", major_category="vermoegen")
+        self.rent.categories.add(self.honorary)
+        url = reverse("finance_transaction_split", args=[self.rent.pk])
+        self.client.force_login(User.objects.create(username="member"))
+        self.assertEqual(self.client.post(url, {"amount": "1"}).status_code, 403)
+        self.client.force_login(User.objects.create(username="board", is_superuser=True))
+        self.assertContains(self.client.get(url), "-5,00")
+        for wrong in ["", "0", "5", "-5,00", "7", "x", "1.5", "1,234"]:
+            self.assertContains(self.client.post(url, {"amount": wrong}), "form_error")
+        self.assertFalse(self.rent.parts.exists())
+        response = self.client.post(url, {"amount": "1,50", "description": "Gebühr"})
+        self.assertContains(response, "Gebühr")
+        rest, part = self.rent.parts.order_by("pk")
+        self.assertEqual((rest.amount, rest.major, list(rest.categories.all())), (Decimal("-3.50"), "ideell", [self.honorary]))
+        self.assertEqual((part.amount, part.major, part.bank_details), (Decimal("-1.50"), "", "Teil von -5,00 €\nMiete"))
+        # only the parts count
+        self.client.post(reverse("finance_transaction_area", args=[part.pk]), {"area": "vermoegen"})
+        self.client.post(reverse("finance_transaction_category", args=[part.pk, self.tax.pk]), {"category": bank.pk})
+        overview = make_overview(2026)
+        self.assertEqual(overview["summary"]["total"], Sums(40, -35))
+        self.assertEqual(overview["summary"]["areas"][3][1], Sums(0, Decimal("-1.50")))
+        self.assertEqual((overview["months"][-1].correct, overview["months"][-1].balances[0][1]), (True, 105))
+        # the file is still known, and the split transaction can't be sorted any more
+        plan = make_plan(read_file(export(
+            booking("30.10.2026", "10.00", "Oktober"), booking("02.11.2026", "20.00"), booking("03.11.2026", "10.00"),
+            booking("04.11.2026", "-5.00", "Miete"), booking("05.11.2026", "-20.00"), booking("06.11.2026", "-10.00", "langer Zweck"),
+            booking("07.11.2026", "-1.00"),
+        )))
+        self.assertEqual((plan.known, len(plan.rows), plan.warnings), (6, 1, []))
+        self.assertEqual(self.client.post(url, {"amount": "1"}).status_code, 404)
+        # a part can be split again, also with the other sign
+        self.client.post(reverse("finance_transaction_split", args=[rest.pk]), {"amount": "+2"})
+        self.assertEqual(sorted(self.rent.parts.values_list("amount", flat=True)), [Decimal("-5.50"), Decimal("-1.50"), Decimal(2)])
+        month = self.november()
+        self.assertEqual((month.open, month.booked, month.change), (1, -7, -5))  # the new part has no area yet
+        self.client.post(reverse("finance_transaction_split", args=[part.pk]), {"join": "1"})
+        self.assertEqual((Transaction.objects.count(), self.november().booked), (6, -5))
+
+    def test_split_in_a_project(self):
+        project = Project.objects.create(name="Jam", tag="jam", major_category="ideell")
+        Transaction.objects.filter(pk=self.rent.pk).update(project=project)
+        self.rent.refresh_from_db()
+        self.rent.split(Decimal(-1))
+        self.client.force_login(User.objects.create(username="board", is_superuser=True))
+        listed = self.client.get(reverse("finance_projects")).context["projects"][0]
+        self.assertEqual((listed.balance, listed.count), (-4, 1))
+
     def test_summary(self):
         project = Project.objects.create(name="Jam", tag="jam")
         Transaction.objects.filter(pk=self.rent.pk).update(project=project)

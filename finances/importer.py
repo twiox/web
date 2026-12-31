@@ -149,7 +149,7 @@ def new_transactions(account, transactions):
     if account.pk is None:
         return transactions
     known = Counter(
-        account.transactions.filter(date__range=(transactions[0].date, transactions[-1].date))
+        account.transactions.from_bank().filter(date__range=(transactions[0].date, transactions[-1].date))
         .values_list("date", "amount", "balance_after")
     )
     new = []
@@ -167,8 +167,8 @@ def gap_warnings(account, transactions):
     if account.pk is None:
         return []
     first, last = transactions[0], transactions[-1]
-    before = account.transactions.filter(date__lte=first.date).first()  # newest first
-    after = account.transactions.filter(date__gte=last.date).last()
+    before = account.transactions.from_bank().filter(date__lte=first.date).first()  # newest first
+    after = account.transactions.from_bank().filter(date__gte=last.date).last()
     warnings = []
     if before and before.balance_after != first.balance_after - first.amount:
         warnings.append(f"Zwischen dem {before.date:%d.%m.%Y} und dem {first.date:%d.%m.%Y} fehlen Buchungen auf „{account}“.")
@@ -265,7 +265,7 @@ def update_balances(account, today=None):
     so a month that was only partly in the last file is corrected by the next one."""
     today = today or date.today()
     last = {}
-    for day, balance in account.transactions.order_by("date", "pk").values_list("date", "balance_after"):
+    for day, balance in account.transactions.from_bank().order_by("date", "pk").values_list("date", "balance_after"):
         last[day.year, day.month] = balance
     for (year, month), balance in last.items():
         month_end = date(year + month // 12, month % 12 + 1, 1) - timedelta(days=1)

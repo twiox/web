@@ -1,4 +1,6 @@
+import re
 from datetime import date
+from decimal import Decimal
 
 from django import forms
 from django.contrib import messages
@@ -91,7 +93,7 @@ def year_overview(request, year=None):
 def transaction_area(request, pk):
     """Quick sort (htmx): an unsorted transaction gets its area, or is a transfer between own accounts
     (umbuchung). Without an area it goes back to the unsorted ones."""
-    booking = get_object_or_404(Transaction.objects.select_related("project"), pk=pk)
+    booking = get_object_or_404(Transaction.objects.booked().select_related("project"), pk=pk)
     area = request.POST.get("area", "")
     changed = {"HX-Trigger": "finance-changed"}  # the table reloads itself
     if area:
@@ -121,7 +123,7 @@ def transaction_area(request, pk):
 @require_POST
 def transaction_category(request, pk, set_pk):
     """Slow sort (htmx): the category of one set. Empty: none, or the project's. Answers with the new sums of the set."""
-    booking = get_object_or_404(Transaction.objects.select_related("project"), pk=pk)
+    booking = get_object_or_404(Transaction.objects.booked().select_related("project"), pk=pk)
     category_set = get_object_or_404(CategorySet, pk=set_pk)
     own = booking.categories.filter(category_set=category_set)
     category = None
@@ -146,7 +148,7 @@ def transaction_category(request, pk, set_pk):
 @require_POST
 def transaction_description(request, pk):
     """The own text for the table (htmx). Empty: the bank's purpose is shown."""
-    booking = get_object_or_404(Transaction, pk=pk)
+    booking = get_object_or_404(Transaction.objects.booked(), pk=pk)
     form = forms.modelform_factory(Transaction, fields=["description"])(request.POST, instance=booking)
     if not form.is_valid():  # the field in the table allows no more than the model
         return HttpResponse(status=400)
@@ -159,7 +161,7 @@ def transaction_description(request, pk):
 @require_POST
 def transaction_receipt(request, pk):
     """The link to the receipt in the Nextcloud (htmx), answers with its cell. Empty removes it."""
-    booking = get_object_or_404(Transaction, pk=pk)
+    booking = get_object_or_404(Transaction.objects.booked(), pk=pk)
     form = forms.modelform_factory(Transaction, fields=["invoice_link"])(request.POST, instance=booking)
     if form.is_valid():
         form.save()
@@ -174,7 +176,7 @@ def transaction_receipt(request, pk):
 def transaction_project(request, pk):
     """The project of a transaction in the table (htmx). It stays in its area; the project's categories change,
     so the answer has its dropdowns, the category tables of the area and the summary."""
-    booking = get_object_or_404(Transaction.objects.select_related("project"), pk=pk)
+    booking = get_object_or_404(Transaction.objects.booked().select_related("project"), pk=pk)
     project, major = None, booking.major
     if chosen := request.POST.get("project"):
         project = get_object_or_404(Project, pk=chosen if chosen.isdigit() else 0)
@@ -192,6 +194,51 @@ def transaction_project(request, pk):
         "transaction": booking, "choices": make_choices(booking, sets), "oob": True,
         "year": booking.date.year, "overview": make_overview(booking.date.year),  # for the summary of the projects
     })
+
+
+class SplitForm(forms.Form):
+    """The part to take off a transaction."""
+
+    amount = forms.CharField(label="Betrag", max_length=20)
+    description = forms.CharField(label="Bezeichnung", max_length=200, required=False)
+
+    def __init__(self, *args, booking, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.booking = booking
+
+    def clean_amount(self):
+        """Without a sign it is like the transaction: "3,50" of a cost of 23,50 € is a cost."""
+        text = re.sub(r"[\s€]", "", self.cleaned_data["amount"]).replace("−", "-")
+        if not re.fullmatch(r"[+-]?(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?", text):
+            raise forms.ValidationError("Bitte einen Betrag wie 3,50 eingeben.")
+        amount, total = Decimal(text.replace(".", "").replace(",", ".")), self.booking.amount
+        if text[0] not in "+-":
+            if amount >= abs(total):
+                raise forms.ValidationError("Der Teil muss kleiner sein als die Buchung.")
+            amount = amount if total > 0 else -amount
+        if amount in (0, total):
+            raise forms.ValidationError("Beide Teile brauchen einen Betrag.")
+        if abs(amount) >= 10 ** 10:
+            raise forms.ValidationError("Der Betrag ist zu groß.")
+        return amount
+
+
+@login_required
+@board_required
+def transaction_split(request, pk):
+    """The dialog to split a transaction, or to put its parts together again (htmx)."""
+    booking = get_object_or_404(Transaction.objects.booked().select_related("split_from"), pk=pk)
+    form = SplitForm(request.POST or None, booking=booking)
+    if request.method == "POST" and "join" in request.POST and booking.split_from:
+        booking.split_from.parts.all().delete()  # the bank's transaction is back as it was before
+    elif request.method == "POST" and form.is_valid():
+        booking.split(form.cleaned_data["amount"], form.cleaned_data["description"])
+    else:
+        return render(request, "finances/_split_dialog.html", {"form": form, "transaction": booking})
+    response = render(request, "finances/_unsorted_rows.html", {"unsorted": make_overview(booking.date.year)["unsorted"]})
+    for name, value in {"HX-Retarget": "#unsorted_rows", "HX-Reswap": "innerHTML", "HX-Trigger": "finance-changed, finance-split"}.items():
+        response.headers[name] = value
+    return response
 
 
 class CategoryForm(forms.ModelForm):
@@ -312,7 +359,7 @@ class ProjectForm(MdcFormMixin, forms.ModelForm):
 @board_required
 def project_list(request):
     """All projects with the balance of their transactions, over all years."""
-    booked = Q(transactions__transfer=False)
+    booked = Q(transactions__transfer=False, transactions__parts=None)
     projects = (
         Project.objects.annotate(balance=Sum("transactions__amount", filter=booked), count=Count("transactions", filter=booked))
         .prefetch_related("categories__category_set", "events", "public_events").order_by("-active", "-tag")

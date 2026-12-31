@@ -1,0 +1,20 @@
+{# splits a transaction into two parts, see finances.views.transaction_split #}
+{% load l10n %}
+<form hx-post="{% url 'finance_transaction_split' transaction.pk %}" hx-target="#split_dialog" class="split_form">
+    <h3>Buchung aufteilen</h3>
+    <p>{{ transaction.date|date:"d.m.Y" }}: <strong>{{ transaction.amount|floatformat:"2g" }} €</strong>{% if transaction.split_from %} (Teil von {{ transaction.split_from.amount|floatformat:"2g" }} €){% endif %}<br>
+        {{ transaction.description|default:transaction.bank_label }}</p>
+    <label for="split_amount">Betrag abtrennen</label>
+    <input id="split_amount" name="amount" value="{{ form.amount.value|default:"" }}" inputmode="decimal" autocomplete="off" placeholder="z.B. 3,50" required autofocus data-split-total="{{ transaction.amount|unlocalize }}">
+    {% for error in form.amount.errors %}<p class="form_error">{{ error }}</p>{% endfor %}
+    <label for="split_description">Bezeichnung</label>
+    <input id="split_description" name="description" value="{{ form.description.value|default:"" }}" maxlength="200" autocomplete="off" placeholder="z.B. Bankgebühren">
+    {% for error in form.description.errors %}<p class="form_error">{{ error }}</p>{% endfor %}
+    <p>Rest: <strong data-split-rest>{{ transaction.amount|floatformat:"2g" }} €</strong></p>
+    <p class="member_panel__hint">Der abgetrennte Teil kommt zu den Buchungen ohne Bereich, der Rest bleibt, wie er ist. Für einen Teil mit anderem Vorzeichen + oder − davor schreiben.</p>
+    <div class="table_actions">
+        <button type="submit" class="table_action table_action--primary">Aufteilen</button>
+        <button type="button" class="table_action" onclick="this.closest('dialog').close()">Abbrechen</button>
+        {% if transaction.split_from %}<button type="button" class="table_action table_action--danger" hx-post="{% url 'finance_transaction_split' transaction.pk %}" name="join" value="1" hx-params="join" title="Macht alle Teile rückgängig; ihre Bereiche und Kategorien gehen verloren">Alle Teile zusammenfügen</button>{% endif %}
+    </div>
+</form>

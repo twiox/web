@@ -125,8 +125,8 @@ class CategoryTable:
 
 def year_transactions(year):
     return (
-        Transaction.objects.filter(date__year=year).order_by("date", "pk")
-        .select_related("project").prefetch_related("categories__category_set", "project__categories__category_set")
+        Transaction.objects.booked().filter(date__year=year).order_by("date", "pk")
+        .select_related("project", "split_from").prefetch_related("categories__category_set", "project__categories__category_set")
     )
 
 
@@ -269,7 +269,7 @@ class Balances:
         self.accounts = []
         for account in Account.objects.prefetch_related("balances"):
             known = {balance.date: balance.balance for balance in account.balances.all()}
-            transactions = list(account.transactions.order_by("date", "pk").values_list("date", "amount", "balance_after"))
+            transactions = list(account.transactions.from_bank().order_by("date", "pk").values_list("date", "amount", "balance_after"))
             for day, _, balance in transactions:
                 known[end_of_month(day)] = balance
             opening = None

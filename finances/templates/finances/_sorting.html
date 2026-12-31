@@ -19,6 +19,22 @@
             const source = element.matches('.category_table') && element.querySelector('template');
             (source ? document.querySelectorAll(`[data-options="${source.id}"]`) : [element, ...element.querySelectorAll('[data-options]')].filter((select) => select.dataset.options)).forEach(fill);
         });
+        // the dialog to split a transaction: opens once its form is there, closes when it is saved
+        document.addEventListener('htmx:load', (event) => {
+            const dialog = event.detail.elt.matches('.split_form') && event.detail.elt.closest('dialog');
+            if (dialog && !dialog.open) dialog.showModal();
+        });
+        document.addEventListener('finance-split', () => document.getElementById('split_dialog').close());
+        document.addEventListener('input', (event) => {
+            const total = Number(event.target.dataset.splitTotal);
+            if (!total) return;
+            const text = event.target.value.replace(/[\s€.]/g, '').replace('−', '-').replace(',', '.');
+            const signed = /^[+-]/.test(text);
+            const part = signed ? Number(text) : Number(text) * Math.sign(total);
+            const wrong = Number.isNaN(part) || (!signed && Math.abs(part) >= Math.abs(total));
+            event.target.form.querySelector('[data-split-rest]').textContent = wrong ? '–'
+                : (total - part).toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' €';
+        });
         ['htmx:responseError', 'htmx:sendError'].forEach((name) => document.addEventListener(name, () => {
             alert('Das wurde nicht gespeichert. Bitte lade die Seite neu und versuche es noch einmal.');
         }));
