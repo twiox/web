@@ -3989,17 +3989,18 @@ section.finance_page, .frame:has(> .finance_page){
     &__check > *{
         border-bottom: 4px solid $primary_bg;
     }
-    // space between the months and the categories, looks like the page behind the table
+    // space between the months and before the categories, looks like the page behind the table
     .finance_table__gap td{
         height: 60px;
         padding: 0;
         border-right: 0;
         background-color: $secondary_bg;
     }
+    .finance_table__gap--month td{
+        height: 25px;
+    }
 }
 .finance_check{
-    position: sticky;  // stays in view while the table scrolls sideways
-    left: 110px;
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;

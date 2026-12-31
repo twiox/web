@@ -19,6 +19,7 @@
     </thead>
     {% for month in overview.months %}
     <tbody>
+        {% if not forloop.first %}<tr class="finance_table__gap finance_table__gap--month" aria-hidden="true"><td class="finance_table__month"></td><td colspan="{{ overview.span }}"></td></tr>{% endif %}
         {% for row in month.rows %}
         <tr>
             {% if forloop.first %}<th rowspan="{{ month.span }}" scope="rowgroup" class="finance_table__month">{{ month.start|date:"F" }}</th>{% endif %}
